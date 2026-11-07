@@ -139,8 +139,6 @@ function City({ data, className }: { data: ReturnType<typeof buildCity>; classNa
             width={w.w}
             height={w.h}
             fill={w.c}
-            className={w.blink !== undefined ? "vn-win-blink" : undefined}
-            style={w.blink !== undefined ? { animationDelay: `${w.blink}s` } : undefined}
             opacity={0.85}
           />
         ))}
@@ -419,7 +417,6 @@ export function VNScene({ beat, talking }: { beat: number; talking: boolean }) {
     const el = root.current;
     if (!el || paused) return;
     if (!window.matchMedia("(pointer: fine)").matches) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let raf = 0;
     let x = 0;
     let y = 0;
@@ -451,8 +448,6 @@ export function VNScene({ beat, talking }: { beat: number; talking: boolean }) {
       <div className="vn-cam absolute inset-0">
         {/* céu: estrelas (noite) e nuvens + pássaros (dia) */}
         <div className="vn-layer vn-sky" style={layer(3)}>
-          <div className="vn-sky-day" />
-          <div className="vn-halftone halftone halftone-fade absolute inset-0" />
           <div className="vn-night-only">
             {stars.map((s, i) => (
               <span
@@ -512,7 +507,7 @@ export function VNScene({ beat, talking }: { beat: number; talking: boolean }) {
 
         {/* terraço */}
         <div className="vn-layer" style={layer(28)}>
-          <div className="checker-floor absolute bottom-0 left-1/2 h-[34%] w-[240%] -translate-x-1/2" />
+          <div className="vn-floor checker-floor absolute bottom-0 left-1/2 h-[34%] w-[170%] -translate-x-1/2" />
           <div className="vn-antenna">
             <span className="vn-antenna-light" />
           </div>

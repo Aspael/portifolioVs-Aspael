@@ -910,25 +910,6 @@ html.has-reticle * {
   20%, 80% { fill: rgb(255 230 0 / 0.35); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .reveal .hb-power,
-  .reveal .hb-row,
-  .reveal .hb-boot {
-    animation: none !important;
-    transform: none !important;
-    opacity: 1;
-  }
-  .reveal .hb-boot {
-    display: none;
-  }
-  .hb-idea,
-  .hb-idea *,
-  .hb-led,
-  .hb-caret {
-    animation: none !important;
-  }
-}
-
 /* ícones neon: moldura com cantos de HUD + brilho */
 .hb-neon {
   position: relative;
@@ -1018,15 +999,6 @@ html.has-reticle * {
 .hb-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--color-pop) transparent;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hb-switch,
-  .hb-item,
-  .hb-seg-on,
-  .hb-ping {
-    animation: none !important;
-  }
 }
 
 /* ---------- Retrato "vivo" do Handbook ---------- */
@@ -1200,7 +1172,7 @@ html.has-reticle * {
 
 /* câmera: leve aproximação na entrada */
 .vn-cam {
-  animation: vn-cam-in 2.8s cubic-bezier(0.2, 0.8, 0.2, 1) var(--enter) both;
+  animation: vn-cam-in 2.8s cubic-bezier(0.2, 0.8, 0.2, 1) var(--enter) backwards;
 }
 @keyframes vn-cam-in {
   from { transform: scale(1.12); }
@@ -1215,6 +1187,7 @@ html.has-reticle * {
 }
 
 /* céu */
+/* noite (padrão); o dia troca o fundo da MESMA camada (uma camada de tela cheia a menos) */
 .vn-sky {
   background:
     radial-gradient(ellipse 45% 40% at 80% 18%, color-mix(in oklab, var(--color-pop) 30%, transparent), transparent 70%),
@@ -1321,7 +1294,17 @@ html.has-reticle * {
   20% { opacity: 0.8; }
 }
 
-/* terraço */
+/* terraço: piso sem mask-image, sumindo com um degradê na cor do horizonte */
+.vn .vn-floor {
+  --fade: #0e0912;
+  background:
+    linear-gradient(to bottom, var(--fade) 0%, transparent 75%),
+    repeating-conic-gradient(var(--color-paper) 0 25%, var(--color-ink) 0 50%) 50% 100% / 90px 90px;
+  mask-image: none;
+}
+.vn[data-time="day"] .vn-floor {
+  --fade: #5d6c98;
+}
 .vn-rail {
   position: absolute;
   inset-inline: 0;
@@ -1775,18 +1758,6 @@ html.has-reticle * {
   .vn-chapter { top: 20%; left: 50%; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .vn *,
-  .vn *::before,
-  .vn *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-  .vn-bit,
-  .vn-chapter { display: none; }
-  .vn-code-line { clip-path: none; }
-}
-
 /* ============================================================
    Dia / noite da cena (data-time="day" | "night")
    Noite: das 18h às 6h (horário de Manaus)
@@ -1797,23 +1768,10 @@ html.has-reticle * {
 }
 
 /* céu de dia: azul claro puxando para o rosa do site */
-.vn-sky-day {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transition: opacity 1.2s ease;
+.vn[data-time="day"] .vn-sky {
   background:
     radial-gradient(ellipse 50% 45% at 82% 16%, rgb(255 246 190 / 0.9), transparent 70%),
     linear-gradient(to bottom, #5fc2ff 0%, #9fdcff 42%, #d9f1ff 66%, #ffd3e8 86%, #ffb0d2 100%);
-}
-.vn[data-time="day"] .vn-sky-day {
-  opacity: 1;
-}
-.vn-halftone {
-  color: rgb(255 47 142 / 0.25);
-}
-.vn[data-time="day"] .vn-halftone {
-  color: rgb(255 255 255 / 0.45);
 }
 
 /* sol com raios girando */
@@ -1890,15 +1848,16 @@ html.has-reticle * {
 /* raio de luz varrendo a cena de vez em quando */
 .vn-sunbeam {
   position: absolute;
-  inset: 0;
+  inset-block: 0;
+  left: -30%;
+  width: 30%;
   pointer-events: none;
-  background: linear-gradient(110deg, transparent 35%, rgb(255 252 230 / 0.32) 47%, rgb(255 255 255 / 0.12) 53%, transparent 62%);
-  transform: translateX(-100%);
+  background: linear-gradient(110deg, transparent 10%, rgb(255 252 230 / 0.32) 45%, rgb(255 255 255 / 0.12) 60%, transparent 90%);
   animation: vn-sunbeam 11s ease-in-out 2s infinite;
 }
 @keyframes vn-sunbeam {
-  0%, 55% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
+  0%, 55% { transform: translateX(0); }
+  100% { transform: translateX(450%); }
 }
 
 /* cidade de dia: tons claros, janelas refletindo o céu */
@@ -1954,8 +1913,3 @@ html.has-reticle * {
   animation: vn-twinkle 1.6s ease-in-out infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .vn-cloud,
-  .vn-bird,
-  .vn-sunbeam { display: none; }
-}

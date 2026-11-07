@@ -45,8 +45,20 @@ function SectionTitle({ kicker, title, tone = "paper" }: { kicker?: string; titl
 
 function Intro() {
   const { t } = useLang();
+  // Quando a cortina termina de sair, a intro é removida do DOM. Escondida
+  // (visibility: hidden) ela continuava animando o texto gigante sem parar, e o
+  // navegador recalculava a página a cada quadro: em telas grandes isso
+  // derrubava as animações para ~10 fps.
+  const [gone, setGone] = useState(false);
+  if (gone) return null;
   return (
-    <div className="intro pointer-events-none fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-pop" aria-hidden>
+    <div
+      className="intro pointer-events-none fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-pop"
+      aria-hidden
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget) setGone(true);
+      }}
+    >
       <div className="halftone absolute inset-0 text-ink/15" />
       <div className="intro-slash absolute h-40 w-[150vw] origin-left -rotate-12 bg-ink sm:h-56" />
       <p className="intro-word relative font-display text-7xl tracking-tight text-blood sm:text-9xl lg:text-[11rem]">

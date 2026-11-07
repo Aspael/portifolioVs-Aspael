@@ -119,7 +119,7 @@ export function DialogueBox({
         <span className="slant-tag absolute -top-7 left-4 z-10 -rotate-3 bg-pop px-5 py-1 pr-8 font-display text-2xl tracking-wide text-ink">
           {speaker}
         </span>
-        <span className="slant-box block border-4 border-paper bg-ink/90 px-6 pt-7 pb-6 shadow-[8px_8px_0_var(--color-blood)] backdrop-blur-sm transition-transform group-hover:-translate-y-1 group-active:translate-y-0.5">
+        <span className="slant-box block border-4 border-paper bg-ink/95 px-6 pt-7 pb-6 shadow-[8px_8px_0_var(--color-blood)] transition-transform group-hover:-translate-y-1 group-active:translate-y-0.5">
           <span className="block min-h-[3.5em] text-base leading-relaxed sm:text-lg" aria-live="polite">
             {done ? lines[index] : <TypedLine key={index} text={lines[index]} onDone={finish} />}
           </span>

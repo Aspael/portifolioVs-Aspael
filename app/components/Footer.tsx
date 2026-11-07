@@ -17,7 +17,6 @@ export function Footer({ image, video }: { image?: string; video?: string }) {
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; // fica só a imagem (poster)
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) el.play().catch(() => {});
