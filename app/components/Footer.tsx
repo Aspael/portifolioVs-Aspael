@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { profile } from "../data";
 import { useLang } from "./LanguageProvider";
 
-// Rodapé com fundo em imagem/vídeo (a janelinha agora fica na seção 04).
+// Rodapé com fundo em imagem/vídeo.
 //
 // Fundo: passe `image` (ex.: "/footer/wallpaper.webp") e/ou `video`
 // (ex.: "/footer/wallpaper.mp4"). Sem nenhum dos dois, usa um fundo

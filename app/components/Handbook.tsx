@@ -1,10 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-// WebP comprimido (o PNG original tinha 2,5 MB). O next/image ainda gera AVIF/WebP no tamanho certo.
-import apresentacao from "../assets/apresentacao.webp";
-import { getCases, profile, type CaseCategory } from "../data";
+import { caseCategories, getCases, profile, type CaseCategory } from "../data";
 import { useLang } from "./LanguageProvider";
 import {
   AgeIcon,
@@ -21,7 +18,7 @@ import {
 } from "./ProfileIcons";
 import { GithubIcon, LinkedinIcon, MailIcon } from "./SocialIcons";
 
-type Tab = "profile" | "skills" | "cases" | "contact";
+export type Tab = "profile" | "skills" | "cases" | "contact";
 
 // Idade calculada a partir da data de nascimento (YYYY-MM-DD), com base na data de hoje
 function ageFrom(iso: string) {
@@ -55,53 +52,23 @@ function Glyph({ icon, className = "size-6" }: { icon: string; className?: strin
   );
 }
 
-/* ---------------- Retrato "vivo" ----------------
-   Camadas por cima da arte: respiração lenta, parallax com o mouse,
-   grade HUD andando e pulsando, brilho varrendo a faixa do nome
-   e glitch RGB de vez em quando. */
-
-function LivePortrait({ alt }: { alt: string }) {
-  const move = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty("--px", (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
-    e.currentTarget.style.setProperty("--py", (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
-  };
-  const leave = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.style.setProperty("--px", "0");
-    e.currentTarget.style.setProperty("--py", "0");
-  };
-
+// Filtros em pílula (grupos de habilidades, categorias de projetos)
+function Chips<T extends string | number>({ options, value, onChange }: { options: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div
-      onPointerMove={move}
-      onPointerLeave={leave}
-      className="lp relative overflow-hidden rounded-lg border-2 border-paper/20 shadow-[0_10px_30px_rgba(0,0,0,.6)]"
-      // Cópia pequena (≈50 KB) só para o glitch, que aparece em fatias por instantes.
-      // Antes usava o PNG original de 2,5 MB, sem passar pela otimização do next/image.
-      style={{ "--img": "url(/apresentacao-glitch.webp)" } as CSSProperties}
-    >
-      {/* arte: respira devagar e reage ao mouse */}
-      <div className="lp-depth-1">
-        <div className="lp-breathe">
-          <Image src={apresentacao} alt={alt} sizes="(min-width: 1024px) 40vw, 100vw" placeholder="blur" className="h-auto w-full" />
-          {/* glitch RGB ocasional */}
-          <span className="lp-glitch lp-glitch-a" aria-hidden />
-          <span className="lp-glitch lp-glitch-b" aria-hidden />
-        </div>
-      </div>
-
-      {/* grade HUD (mais "perto": mexe mais com o mouse) */}
-      <div className="lp-depth-2 pointer-events-none absolute -inset-4" aria-hidden>
-        <span className="lp-grid absolute inset-0" />
-        <span className="lp-grid lp-grid-pulse absolute inset-0" />
-      </div>
-
-      {/* brilho varrendo a faixa do nome */}
-      <span className="lp-shine pointer-events-none absolute inset-0" aria-hidden />
-
-      {/* linhas de varredura + cantos de mira */}
-      <span className="lp-scan pointer-events-none absolute inset-0" aria-hidden />
-      <span className="lp-corners pointer-events-none absolute inset-2" aria-hidden />
+    <div className="mb-3 flex flex-wrap gap-2">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          aria-pressed={value === o.id}
+          onClick={() => onChange(o.id)}
+          className={`rounded-md border px-2.5 py-1.5 font-pixel text-[8px] uppercase transition-colors ${
+            value === o.id ? "border-acid bg-acid text-ink" : "border-pop/50 text-pop hover:bg-pop hover:text-ink"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -125,10 +92,14 @@ function ProfilePanel({ booted }: { booted: boolean }) {
 
   return (
     <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <div>
-        <LivePortrait alt={`${t.ui.photoOf} ${profile.name}`} />
-        <p className="mt-4 font-pixel text-[8px] tracking-widest text-pop">{t.ui.fName}</p>
-        <h3 className="mt-1 font-display text-4xl leading-none tracking-wide uppercase sm:text-5xl">{profile.name}</h3>
+      {/* ficha do nome (sem foto) */}
+      <div className="self-start">
+        <PanelTitle>{t.ui.fName}</PanelTitle>
+        <div className="hb-item rounded-lg border-2 border-pop/40 bg-ink/50 p-4 sm:p-5" style={idx(0)}>
+          <p className="font-pixel text-[8px] tracking-widest text-pop">@{profile.handle.toUpperCase()}</p>
+          <h3 className="mt-2 font-display text-4xl leading-none tracking-wide uppercase sm:text-5xl">{profile.name}</h3>
+          <p className="mt-3 font-vt text-xl leading-tight text-paper/80">{t.role}</p>
+        </div>
       </div>
 
       <div className="self-start">
@@ -167,7 +138,8 @@ function ProfilePanel({ booted }: { booted: boolean }) {
 /* ---------------- Aba: Habilidades ---------------- */
 function SkillsPanel() {
   const { t } = useLang();
-  const all = t.arsenal.flatMap((g) => g.items);
+  const [group, setGroup] = useState<number | "all">("all");
+  const all = group === "all" ? t.arsenal.flatMap((g) => g.items) : (t.arsenal[group] ?? t.arsenal[0]).items;
   const [sel, setSel] = useState(all[0].name);
   const current = all.find((s) => s.name === sel) ?? all[0];
 
@@ -200,6 +172,11 @@ function SkillsPanel() {
       {/* tecnologias: grade de ícones neon + leitura da selecionada */}
       <div>
         <PanelTitle>{t.ui.skillsTitle}</PanelTitle>
+        <Chips
+          options={[{ id: "all" as const, label: t.ui.all }, ...t.arsenal.map((g, gi) => ({ id: gi, label: g.group }))]}
+          value={group}
+          onChange={setGroup}
+        />
         <div key={current.name} className="hb-switch mb-3 flex items-center gap-4 rounded-lg border-2 border-pop/40 bg-ink/50 p-3">
           <span className="hb-neon grid size-14 shrink-0 place-items-center rounded-md text-acid">
             <Glyph icon={current.icon} className="size-8" />
@@ -209,7 +186,7 @@ function SkillsPanel() {
             <p className="font-vt text-lg leading-tight text-paper/80">{current.desc}</p>
           </div>
         </div>
-        <ul className="grid grid-cols-5 gap-2 sm:grid-cols-7">
+        <ul key={group} className="grid grid-cols-5 gap-2 sm:grid-cols-7">
           {all.map((s, i) => (
             <li key={s.name} className="hb-item" style={idx(i * 0.5)}>
               <button
@@ -234,7 +211,9 @@ function SkillsPanel() {
   );
 }
 
-/* ---------------- Aba: Projetos ---------------- */
+/* ---------------- Aba: Projetos ----------------
+   Mesmo formato da aba Habilidades: lista à esquerda (como a dos níveis),
+   leitura do projeto selecionado à direita e a stack em ícones neon. */
 const catIcon: Record<CaseCategory, ReactNode> = {
   ia: <SparkIcon />,
   rpa: <BotIcon />,
@@ -242,60 +221,128 @@ const catIcon: Record<CaseCategory, ReactNode> = {
   data: <ChartIcon />,
 };
 
+// Ícones (em /public/skills) das tecnologias da stack
+const stackIcon: Record<string, string> = {
+  TypeScript: "typescript",
+  NestJS: "nestjs",
+  "Next.js": "nextdotjs",
+  Python: "python",
+  Playwright: "playwright",
+  FastAPI: "fastapi",
+  n8n: "n8n",
+  RAG: "rag",
+  Vue: "vuedotjs",
+  LLMs: "llms",
+  "Node.js": "nodedotjs",
+  Jupyter: "jupyter",
+};
+
 function CasesPanel() {
   const { t, lang } = useLang();
   const cases = getCases(lang);
   const [cat, setCat] = useState<CaseCategory | "all">("all");
   const list = cat === "all" ? cases : cases.filter((c) => c.category === cat);
-  const filters: (CaseCategory | "all")[] = ["all", "ia", "rpa", "backend", "data"];
+  const [sel, setSel] = useState(cases[0].repo);
+  const current = list.find((c) => c.repo === sel) ?? list[0];
+  const n = list.indexOf(current);
   const statusTone = { done: "text-acid border-acid/60", wip: "text-pop border-pop/60", archived: "text-paper/50 border-paper/30" };
+  const pad = (v: number) => String(v).padStart(2, "0");
 
   return (
-    <div className="p-4 sm:p-6">
-      <PanelTitle>{t.ui.casesTitle}</PanelTitle>
-      <div className="mb-4 flex flex-wrap gap-2">
-        {filters.map((f) => (
-          <button
-            key={f}
-            type="button"
-            aria-pressed={cat === f}
-            onClick={() => setCat(f)}
-            className={`rounded-md border px-2.5 py-1.5 font-pixel text-[8px] transition-colors ${
-              cat === f ? "border-acid bg-acid text-ink" : "border-pop/50 text-pop hover:bg-pop hover:text-ink"
-            }`}
-          >
-            {f === "all" ? t.ui.all : t.ui.caseShort[f]}
-          </button>
-        ))}
+    <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+      {/* categorias + lista de projetos */}
+      <div>
+        <PanelTitle>{t.ui.casesTitle}</PanelTitle>
+        <Chips
+          options={[{ id: "all" as const, label: t.ui.all }, ...caseCategories.map((c) => ({ id: c, label: t.ui.caseShort[c] }))]}
+          value={cat}
+          onChange={setCat}
+        />
+        <ul key={cat} className="hb-scroll max-h-[340px] overflow-hidden overflow-y-auto rounded-lg border-2 border-paper/15 bg-ink/40">
+          {list.map((c, i) => {
+            const on = c.repo === current.repo;
+            return (
+              <li key={c.repo} className="hb-item border-b border-paper/10 last:border-b-0" style={idx(i * 0.5)}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onMouseEnter={() => setSel(c.repo)}
+                  onFocus={() => setSel(c.repo)}
+                  onClick={() => setSel(c.repo)}
+                  className={`group flex w-full items-center gap-3 px-3 py-2 text-left transition-colors ${
+                    on ? "bg-paper/10 text-acid" : "odd:bg-paper/[0.04] hover:bg-pop hover:text-ink"
+                  }`}
+                >
+                  <span className={`font-pixel text-[8px] ${on ? "text-acid" : "text-pop group-hover:text-ink"}`}>{pad(i + 1)}</span>
+                  <span className="min-w-0 flex-1 truncate font-vt text-xl leading-tight">{c.title}</span>
+                  {c.featured && <span className={on ? "text-acid" : "text-acid group-hover:text-ink"} aria-label={t.ui.featured}>★</span>}
+                  <span className={on ? "hb-arrow-bob" : "opacity-0"} aria-hidden>
+                    ◀
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-3 font-pixel text-[7px] leading-relaxed text-paper/40">{t.ui.casesHint}</p>
       </div>
 
-      <ul key={cat} className="hb-scroll grid max-h-[400px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-        {list.map((c, i) => (
-          <li key={c.repo} className="hb-item" style={idx(i)}>
+      {/* leitura do projeto selecionado */}
+      <div>
+        <PanelTitle>
+          {t.ui.project} {pad(n + 1)}/{pad(list.length)}
+        </PanelTitle>
+        <div key={current.repo} className="hb-switch rounded-lg border-2 border-pop/40 bg-ink/50 p-3 sm:p-4" aria-live="polite">
+          <div className="flex items-center gap-4">
+            <span className="hb-neon grid size-14 shrink-0 place-items-center rounded-md text-acid [&_svg]:size-7">{catIcon[current.category]}</span>
+            <div className="min-w-0">
+              <p className="font-pixel text-[8px] leading-relaxed text-pop">
+                {t.ui.caseCategory[current.category]}
+                {current.featured && <span className="ml-2 text-acid">★ {t.ui.featured}</span>}
+              </p>
+              <p className="font-display text-3xl leading-none tracking-wide uppercase sm:text-4xl">{current.title}</p>
+            </div>
+          </div>
+          <p className="mt-3 font-vt text-lg leading-tight text-paper/80">{current.summary}</p>
+          <span className={`mt-3 inline-block rounded-sm border px-1.5 py-0.5 font-pixel text-[7px] ${statusTone[current.status]}`}>
+            {t.ui.status[current.status]}
+          </span>
+        </div>
+
+        {/* stack em ícones neon, como a grade de habilidades */}
+        <p className="mt-4 mb-2 font-pixel text-[8px] text-acid">STACK</p>
+        <ul key={`s-${current.repo}`} className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+          {current.stack.map((s, i) => (
+            <li key={s} className="hb-item" style={idx(i * 0.5)}>
+              <span title={s} className="hb-neon grid aspect-square w-full place-items-center gap-1 rounded-md p-1 text-pop">
+                {stackIcon[s] ? <Glyph icon={stackIcon[s]} className="size-5 sm:size-6" /> : <span className="font-pixel text-[9px] text-acid">{s.slice(0, 3).toUpperCase()}</span>}
+                <span className="max-w-full truncate font-pixel text-[6px] text-paper/70">{s}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        {/* links do projeto */}
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          {[
+            { label: t.ui.viewCode, href: current.repo, Icon: GithubIcon },
+            ...(current.demo ? [{ label: t.ui.viewLive, href: current.demo, Icon: ExternalIcon }] : []),
+          ].map(({ label, href, Icon }) => (
             <a
-              href={c.demo ?? c.repo}
+              key={label}
+              href={href}
               target="_blank"
               rel="noreferrer"
-              className="group flex h-full items-start gap-3 rounded-lg border border-paper/10 bg-ink/40 p-3 transition-colors hover:border-pop hover:bg-pop hover:text-ink"
+              className="group flex items-center gap-3 rounded-lg border border-paper/15 bg-ink/40 p-2.5 transition-colors hover:border-pop hover:bg-pop hover:text-ink"
             >
-              <span className="hb-neon grid size-9 shrink-0 place-items-center rounded-md text-pop group-hover:bg-ink">
-                {catIcon[c.category]}
+              <span className="hb-neon grid size-8 shrink-0 place-items-center rounded-md text-pop group-hover:bg-ink">
+                <Icon className="size-4" />
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-vt text-xl leading-none">{c.title}</span>
-                  {c.featured && <span className="text-acid group-hover:text-ink" aria-label={t.ui.featured}>★</span>}
-                </div>
-                <p className="mt-1 line-clamp-2 font-vt text-base leading-tight text-paper/60 group-hover:text-ink/80">{c.summary}</p>
-                <span className={`mt-2 inline-block rounded-sm border px-1.5 py-0.5 font-pixel text-[7px] group-hover:border-ink group-hover:text-ink ${statusTone[c.status]}`}>
-                  {t.ui.status[c.status]}
-                </span>
-              </div>
-              <ExternalIcon className="size-4 shrink-0 opacity-50 group-hover:opacity-100" />
+              <span className="font-pixel text-[9px]">{label}</span>
             </a>
-          </li>
-        ))}
-      </ul>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -365,9 +412,9 @@ function ContactPanel() {
 }
 
 /* ---------------- Aparelho ---------------- */
-export function Handbook() {
+export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
   const { t } = useLang();
-  const [tab, setTab] = useState<Tab>("profile");
+  const [tab, setTab] = useState<Tab>(initialTab);
   // depois da primeira troca de aba, as animações não esperam mais a tela "ligar"
   const [booted, setBooted] = useState(false);
 
@@ -496,6 +543,51 @@ export function Handbook() {
         <span className="hb-btn size-6 rounded-full bg-pop" />
         <span className="h-2 w-16 rounded-full bg-paper/15 shadow-[inset_0_1px_2px_#000]" />
         <span className="hb-btn size-6 rounded-full bg-acid" />
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Janela do aparelho ----------------
+   O Handbook não é mais uma seção: abre por cima da página quando o
+   visitante toca no tablet do personagem (ou num cartão da cena).
+   Fecha no botão, no Esc ou clicando fora do aparelho. */
+export function HandbookModal({ tab, onClose }: { tab: Tab; onClose: () => void }) {
+  const { t } = useLang();
+
+  useEffect(() => {
+    // devolve o foco a quem abriu (o tablet) e trava a rolagem da página
+    const opener = document.activeElement as HTMLElement | null;
+    const root = document.documentElement;
+    const overflow = root.style.overflow;
+    root.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      root.style.overflow = overflow;
+      opener?.focus?.();
+    };
+  }, [onClose]);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t.ui.profileTitle}
+      className="hb-modal fixed inset-0 z-[80] overflow-y-auto bg-ink/85 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div className="flex min-h-full items-center justify-center p-3 sm:p-8">
+        <div className="hb-modal-body relative w-full max-w-6xl" onClick={(e) => e.stopPropagation()}>
+          <button type="button" onClick={onClose} className="vn-menu-btn absolute -top-2 right-2 z-10 sm:-top-4 sm:right-4" autoFocus>
+            {t.ui.vnClose} ✕
+          </button>
+          {/* "reveal" ligado: o aparelho liga como uma TV toda vez que abre */}
+          <div className="reveal pt-8" data-shown="true">
+            <Handbook initialTab={tab} />
+          </div>
+        </div>
       </div>
     </div>
   );

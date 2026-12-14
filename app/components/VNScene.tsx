@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLang } from "./LanguageProvider";
 import type { Lang } from "../data";
+import type { Tab } from "./Handbook";
 
 /* ============================================================
    Cena de visual novel da seção inicial.
@@ -148,196 +149,55 @@ function City({ data, className }: { data: ReturnType<typeof buildCity>; classNa
 }
 
 /* ---------------- Personagem ----------------
-   Sprite "bust-up" em estilo anime: cabelo cacheado escuro, pele parda,
-   bigode fino e cavanhaque, jaqueta preta de gola alta com botões de pressão.
-   A silhueta (mesmas formas, numa cor só) é pintada atrás, deslocada,
-   como luz de contorno. */
+   Folha de sprites (public/assets/personagem.webp): 4 quadros da caminhada
+   (771×1266 cada, empilhados na vertical, fundo transparente).
+   A janela mostra um quadro só; a folha sobe um quadro por vez no ritmo do vídeo
+   (0,18 s por quadro).
 
-const SKIN = "#b47a58";
-const SKIN_SHADE = "#8d5a3e";
-const HAIR = "#1d1310";
-const HAIR_HI = "#4a3026";
-
-type Curl = [number, number, number];
-const round1 = (n: number) => Math.round(n * 10) / 10;
-
-// Cabelo cacheado: um volume escuro atrás da cabeça, uma borda de cachos em volta
-// e cachos pequenos e bem juntos por cima (como cachos fechados de verdade).
-const HAIR_MASS = { cx: 160, cy: 122, rx: 64, ry: 58 };
-const { backCurls, frontCurls } = (() => {
-  const r = seeded(314);
-  const back: Curl[] = [];
-  for (let a = 150; a <= 390; a += 11) {
-    const rad = (a * Math.PI) / 180;
-    back.push([round1(160 + Math.cos(rad) * 64), round1(122 + Math.sin(rad) * 58), round1(10 + r() * 3)]);
-  }
-  const front: Curl[] = [];
-  let row = 0;
-  for (let y = 70; y <= 158; y += 9.5, row++) {
-    for (let x = 98 + (row % 2) * 5.5; x <= 222; x += 11) {
-      const inMass = ((x - 160) / 62) ** 2 + ((y - 120) / 55) ** 2 <= 0.95;
-      // linha do cabelo: na testa até ~y 126; nas laterais desce até as costeletas
-      const aboveHairline = y <= 126 || Math.abs(x - 160) > 44;
-      if (!inMass || !aboveHairline) continue;
-      front.push([round1(x + (r() - 0.5) * 3), round1(y + (r() - 0.5) * 3), round1(7.5 + r() * 2.2)]);
-    }
-  }
-  return { backCurls: back, frontCurls: front };
-})();
-const FACE = "M113 150 Q111 200 128 222 Q145 244 160 250 Q175 244 192 222 Q209 200 207 150 Q207 112 160 108 Q113 112 113 150 Z";
-const BODY = "M10 420 C20 344 66 304 122 294 L198 294 C254 304 300 344 310 420 Z";
-const NECK = "M140 222 L140 290 Q160 302 180 290 L180 222 Z";
-
-function Silhouette() {
+   Retoque no navegador (filtro SVG #vn-sprite-hd, aplicado no CSS .vn-sprite):
+     1. máscara de nitidez: realça os traços sem granular as áreas lisas
+     2. borda do alfa mais firme: tira o "borrado" do recorte
+     3. contraste e saturação leves: cores mais vivas no cenário escuro
+     4. contorno de tinta fino em volta da silhueta, estilo anime
+   O retoque é feito no tamanho em que o sprite aparece na tela. */
+function SpriteRetouch() {
   return (
-    <>
-      <path d={BODY} />
-      <path d={NECK} />
-      <path d={FACE} />
-      <ellipse cx="111" cy="182" rx="9" ry="15" />
-      <ellipse cx="209" cy="182" rx="9" ry="15" />
-      <ellipse {...HAIR_MASS} />
-      {[...backCurls, ...frontCurls].map(([cx, cy, r], i) => (
-        <circle key={i} cx={cx} cy={cy} r={r} />
-      ))}
-    </>
-  );
-}
-
-function Curls({ list }: { list: Curl[] }) {
-  return (
-    <>
-      {list.map(([cx, cy, r], i) => (
-        <g key={i}>
-          <circle cx={cx} cy={cy} r={r} fill={HAIR} stroke="#0c0706" strokeWidth="1.2" />
-          {/* brilho em espiral: dá a forma do cacho */}
-          <path
-            d={`M${round1(cx - r * 0.5)} ${round1(cy + r * 0.15)} A${round1(r * 0.5)} ${round1(r * 0.5)} 0 1 1 ${round1(cx + r * 0.2)} ${round1(cy + r * 0.45)}`}
-            fill="none"
-            stroke={HAIR_HI}
-            strokeWidth={round1(Math.max(1.3, r * 0.2))}
-            strokeLinecap="round"
-          />
-        </g>
-      ))}
-    </>
-  );
-}
-
-// Olho esquerdo, estilo anime (o direito é o mesmo espelhado)
-const EYE = "M123 179 Q136 163 158 172 Q147 190 129 185 Z";
-function Eye() {
-  return (
-    <g>
-      <path d={EYE} fill="#fff8f0" />
-      <g clipPath="url(#vn-eye-clip)">
-        <circle cx="142" cy="177" r="8.8" className="vn-iris" />
-        <circle cx="142" cy="181" r="5.8" className="vn-iris-low" />
-        <circle cx="142" cy="177" r="3.8" fill="#0d0705" />
-        {/* sombra da pálpebra sobre o olho */}
-        <path d="M120 170 Q137 162 160 170 L160 175 Q137 168 120 177 Z" fill="#3a2016" opacity="0.35" />
-        <circle cx="145.8" cy="173.4" r="2.6" fill="#fff" />
-        <circle cx="138.6" cy="181.4" r="1.2" fill="#fff" opacity="0.85" />
-      </g>
-      {/* delineado de cima, grosso, com "asinha" */}
-      <path d="M118 175.5 L124 177.5 Q136 160 159.5 170 L160 174.5 Q139 164.5 127 181 Z" fill="#120a07" />
-      {/* cílio inferior */}
-      <path d="M130 185.5 Q145 190 156.5 177" fill="none" stroke="#5c3a2b" strokeWidth="1" strokeLinecap="round" />
-    </g>
+    <svg width="0" height="0" className="absolute" aria-hidden focusable="false">
+      <filter id="vn-sprite-hd" x="-4%" y="-4%" width="108%" height="108%" colorInterpolationFilters="sRGB">
+        {/* 1. nitidez: original + (original − desfocado) × 0,8 */}
+        <feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="blur" />
+        <feComposite in="SourceGraphic" in2="blur" operator="arithmetic" k1="0" k2="1.8" k3="-0.8" k4="0" result="sharp" />
+        {/* 2. alfa: suaviza o serrilhado e devolve uma borda firme */}
+        <feComponentTransfer in="sharp" result="edge">
+          <feFuncA type="linear" slope="1.35" intercept="-0.12" />
+        </feComponentTransfer>
+        {/* 3. contraste e saturação */}
+        <feComponentTransfer in="edge" result="tone">
+          <feFuncR type="linear" slope="1.06" intercept="-0.025" />
+          <feFuncG type="linear" slope="1.06" intercept="-0.025" />
+          <feFuncB type="linear" slope="1.06" intercept="-0.025" />
+        </feComponentTransfer>
+        <feColorMatrix in="tone" type="saturate" values="1.1" result="color" />
+        {/* 4. contorno de tinta */}
+        <feMorphology in="edge" operator="dilate" radius="1" result="thick" />
+        <feFlood floodColor="#120a07" />
+        <feComposite in2="thick" operator="in" result="ink" />
+        <feMerge>
+          <feMergeNode in="ink" />
+          <feMergeNode in="color" />
+        </feMerge>
+      </filter>
+    </svg>
   );
 }
 
 function Character() {
   return (
-    <svg viewBox="0 0 320 420" className="h-full w-full overflow-visible" aria-hidden>
-      <defs>
-        {/* recorte da íris no formato do olho (usado pelos dois olhos) */}
-        <clipPath id="vn-eye-clip">
-          <path d={EYE} />
-        </clipPath>
-      </defs>
-      {/* luz de contorno */}
-      <g className="vn-rim" transform="translate(-6 -4)">
-        <Silhouette />
-      </g>
-      <g className="vn-rim-2" transform="translate(5 -2)">
-        <Silhouette />
-      </g>
-
-      {/* cabelo de trás: volume + borda de cachos */}
-      <ellipse {...HAIR_MASS} fill={HAIR} />
-      <Curls list={backCurls} />
-
-      {/* jaqueta */}
-      <path d={BODY} fill="#17151c" stroke="#0a090c" strokeWidth="2" />
-      <path d="M60 340 Q90 320 112 318" className="vn-jacket-hi" fill="none" strokeWidth="3" strokeLinecap="round" />
-      <path d="M260 340 Q230 320 208 318" className="vn-jacket-hi" fill="none" strokeWidth="3" strokeLinecap="round" />
-
-      {/* pescoço + camiseta */}
-      <path d={NECK} fill={SKIN} />
-      <path d="M140 234 Q160 266 180 234 L180 256 Q160 276 140 256 Z" fill={SKIN_SHADE} opacity="0.7" />
-      <path d="M132 292 L160 334 L188 292 Q160 302 132 292 Z" fill="#0c0b0f" />
-
-      {/* gola alta com botões de pressão */}
-      <path d="M121 296 L102 248 L139 262 L151 322 Z" className="vn-collar" />
-      <path d="M199 296 L218 248 L181 262 L169 322 Z" className="vn-collar" />
-      <circle cx="127" cy="302" r="4.5" fill="#c9ccd6" stroke="#6d7180" strokeWidth="1.5" />
-      <circle cx="193" cy="302" r="4.5" fill="#c9ccd6" stroke="#6d7180" strokeWidth="1.5" />
-      <path d="M160 334 L160 420" stroke="#2c2934" strokeWidth="2.5" />
-      <circle cx="146" cy="372" r="3.5" fill="#c9ccd6" stroke="#6d7180" strokeWidth="1.2" />
-      <circle cx="146" cy="404" r="3.5" fill="#c9ccd6" stroke="#6d7180" strokeWidth="1.2" />
-
-      {/* crachá com o nome */}
-      <g transform="translate(222 360) rotate(-6)">
-        <rect x="-40" y="-19" width="80" height="38" className="fill-acid" stroke="#0b0b0f" strokeWidth="2.5" />
-        <rect x="-40" y="-19" width="80" height="7" className="fill-blood" />
-        <text x="0" y="3" textAnchor="middle" className="fill-ink font-display text-[12px] tracking-[0.08em]">
-          GEORGE
-        </text>
-        <text x="0" y="15" textAnchor="middle" className="fill-ink font-display text-[12px] tracking-[0.08em]">
-          LUCAS
-        </text>
-      </g>
-
-      {/* orelhas */}
-      <ellipse cx="111" cy="182" rx="9" ry="15" fill={SKIN} />
-      <path d="M109 175 Q104 182 110 190" fill="none" stroke={SKIN_SHADE} strokeWidth="2" strokeLinecap="round" />
-      <ellipse cx="209" cy="182" rx="9" ry="15" fill={SKIN} />
-      <path d="M211 175 Q216 182 210 190" fill="none" stroke={SKIN_SHADE} strokeWidth="2" strokeLinecap="round" />
-
-      {/* rosto */}
-      <path d={FACE} fill={SKIN} />
-      {/* sombra lateral e do queixo */}
-      <path d="M190 140 Q210 160 203 196 Q196 222 176 242 Q194 214 196 186 Q198 160 190 140 Z" fill={SKIN_SHADE} opacity="0.45" />
-      <path d="M112 166 Q112 146 120 132 L126 136 Q118 152 118 172 Z" fill={SKIN_SHADE} opacity="0.35" />
-      {/* barba rala na mandíbula */}
-      <path d="M118 200 Q128 228 160 248 Q192 228 202 200 Q194 232 160 252 Q126 232 118 200 Z" fill={HAIR} opacity="0.18" />
-
-      {/* sobrancelhas grossas */}
-      <path d="M122 156 Q139 145 156 152.5 L155 158 Q139 151.5 123 161 Z" fill="#1a100d" />
-      <path d="M198 156 Q181 145 164 152.5 L165 158 Q181 151.5 197 161 Z" fill="#1a100d" />
-
-      {/* olhos (piscam) */}
-      <g className="vn-eyes">
-        <Eye />
-        <g transform="translate(320 0) scale(-1 1)">
-          <Eye />
-        </g>
-      </g>
-
-      {/* nariz */}
-      <path d="M161 186 L157 204 Q160.5 207.5 165 204" fill="none" stroke="#734530" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      {/* bigode fino */}
-      <path d="M145 216 Q153 210 160 212 Q167 210 175 216 Q167 213.5 160 215 Q153 213.5 145 216 Z" fill="#1a100d" stroke="#1a100d" strokeWidth="1.4" strokeLinejoin="round" />
-      {/* boca com meio sorriso */}
-      <path d="M149 222 Q160 226 172 220" fill="none" stroke="#5a3022" strokeWidth="2" strokeLinecap="round" />
-      <path d="M154 228 Q160 230 166 228" fill="none" stroke={SKIN_SHADE} strokeWidth="1.6" strokeLinecap="round" />
-      {/* cavanhaque */}
-      <path d="M152 234 Q160 240 168 234 Q167 246 160 249 Q153 246 152 234 Z" fill="#1a100d" opacity="0.82" />
-
-      {/* cabelo da frente */}
-      <Curls list={frontCurls} />
-    </svg>
+    <div className="vn-sprite h-full w-full">
+      <SpriteRetouch />
+      {/* eslint-disable-next-line @next/next/no-img-element -- folha de sprites: o next/image não deve recortar/otimizar */}
+      <img src="/assets/personagem.webp" alt="" width={771} height={5064} className="vn-sprite-sheet" draggable={false} decoding="async" />
+    </div>
   );
 }
 
@@ -395,7 +255,7 @@ function useManausClock(lang: Lang) {
 const emotes: Record<number, string> = { 0: "!", 3: "?", 4: "♪" };
 const holoIcons = ["llms", "agents", "rag"];
 
-export function VNScene({ beat, talking }: { beat: number; talking: boolean }) {
+export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talking: boolean; onOpenHandbook: (tab?: Tab) => void }) {
   const { t, lang } = useLang();
   const root = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
@@ -437,10 +297,10 @@ export function VNScene({ beat, talking }: { beat: number; talking: boolean }) {
     };
   }, [paused]);
 
-  const cards = [
-    { href: "#perfil", label: t.ui.profileTitle },
-    { href: "#arsenal", label: t.ui.skillsTitle },
-    { href: "#casos", label: t.ui.casesTitle },
+  const cards: { label: string; tab: Tab }[] = [
+    { label: t.ui.profileTitle, tab: "profile" },
+    { label: t.ui.skillsTitle, tab: "skills" },
+    { label: t.ui.casesTitle, tab: "cases" },
   ];
 
   return (
@@ -544,6 +404,12 @@ export function VNScene({ beat, talking }: { beat: number; talking: boolean }) {
                 </div>
               </div>
             </div>
+            {/* tablet na mão do personagem: abre o Handbook */}
+            <button type="button" className="vn-tablet" data-hint={beat === 4} onClick={() => onOpenHandbook()} aria-label={t.ui.vnTablet}>
+              <span className="vn-tablet-tag" aria-hidden>
+                ◀ {t.ui.profileTitle.toUpperCase()}
+              </span>
+            </button>
             {/* balão de emoção acima da cabeça */}
             {emotes[beat] && (
               <span key={`e${beat}`} className="vn-emote">
@@ -613,18 +479,25 @@ export function VNScene({ beat, talking }: { beat: number; talking: boolean }) {
         {/* fala 4: cartões para as seções */}
         <nav className="vn-beat vn-cards" data-show={beat === 3} aria-label={t.ui.vnChapterTitle}>
           {cards.map((c, i) => (
-            <a key={c.href} href={c.href} className="vn-card" style={{ "--i": i } as CSSProperties} tabIndex={beat === 3 ? 0 : -1}>
+            <button
+              key={c.tab}
+              type="button"
+              onClick={() => onOpenHandbook(c.tab)}
+              className="vn-card w-full text-left"
+              style={{ "--i": i } as CSSProperties}
+              tabIndex={beat === 3 ? 0 : -1}
+            >
               <span className="font-text text-xs font-bold text-pop">{String(i + 1).padStart(2, "0")}</span>
               {c.label}
               <span className="ml-auto text-pop">▶</span>
-            </a>
+            </button>
           ))}
         </nav>
 
-        {/* fala 5: chamada para rolar */}
+        {/* fala 5: chamada para tocar no tablet */}
         <div className="vn-beat vn-scroll" data-show={beat === 4}>
           <span className="slant-tag bg-acid px-5 py-1.5 pr-10 font-display text-2xl tracking-widest text-ink">{t.ui.vnScroll}</span>
-          <span className="vn-scroll-arrow">▼</span>
+          <span className="vn-scroll-arrow" aria-hidden>◀</span>
         </div>
       </div>
 
