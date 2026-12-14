@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 // Velocidade de digitação (caracteres por segundo). ~75 cps fica ágil,
 // mas ainda dá para ver o efeito de "máquina de escrever".
 const CPS = 75;
-// Modo AUTO: tempo de leitura depois que a linha termina de ser digitada
+// Avanço automático: tempo de leitura depois que a linha termina de ser digitada
 const AUTO_DELAY = 2400;
 
 function TypedLine({ text, onDone }: { text: string; onDone: () => void }) {
@@ -42,34 +42,22 @@ function TypedLine({ text, onDone }: { text: string; onDone: () => void }) {
 
 export type DialogueState = { index: number; typing: boolean };
 
-type Menu = { auto: string; log: string; skip: string; close: string };
-
 export function DialogueBox({
   speaker,
   lines,
   hint,
   ariaLabel,
-  menu,
-  onSkip,
   onChange,
 }: {
   speaker: string;
   lines: string[];
   hint: string;
   ariaLabel: string;
-  /** Rótulos do menu rápido (AUTO / HISTÓRICO / PULAR). Sem eles, o menu não aparece. */
-  menu?: Menu;
-  /** O que o PULAR faz (ex.: abrir o Handbook) */
-  onSkip?: () => void;
   /** Avisa a cena qual linha está na tela e se ainda está sendo digitada */
   onChange?: (state: DialogueState) => void;
 }) {
   const [index, setIndex] = useState(0);
   const [done, setDone] = useState(false);
-  const [auto, setAuto] = useState(false);
-  const [logOpen, setLogOpen] = useState(false);
-  // Até onde o visitante já leu (o histórico só mostra o que já passou)
-  const [seen, setSeen] = useState(0);
   const finish = useCallback(() => setDone(true), []);
 
   const advance = useCallback(() => {
@@ -77,35 +65,21 @@ export function DialogueBox({
       setDone(true); // termina a linha atual na hora
       return;
     }
-    const next = (index + 1) % lines.length;
     setDone(false);
-    setIndex(next);
-    setSeen((s) => Math.max(s, next));
-  }, [done, index, lines.length]);
+    setIndex((i) => (i + 1) % lines.length);
+  }, [done, lines.length]);
 
   useEffect(() => {
     onChange?.({ index, typing: !done });
   }, [index, done, onChange]);
 
-  // AUTO: avança sozinho depois do tempo de leitura e para na última linha
+  // Avanço automático: depois do tempo de leitura passa para a próxima fala
+  // e para na última (um clique ainda avança/recomeça manualmente)
   useEffect(() => {
-    if (!auto || !done || logOpen) return;
-    if (index === lines.length - 1) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setAuto(false);
-      return;
-    }
+    if (!done || index === lines.length - 1) return;
     const id = window.setTimeout(advance, AUTO_DELAY);
     return () => window.clearTimeout(id);
-  }, [auto, done, index, lines.length, logOpen, advance]);
-
-  // Esc fecha o histórico
-  useEffect(() => {
-    if (!logOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setLogOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [logOpen]);
+  }, [done, index, lines.length, advance]);
 
   return (
     <div className="relative w-full max-w-3xl">
@@ -126,52 +100,6 @@ export function DialogueBox({
           </span>
         </span>
       </button>
-
-      {/* menu rápido de visual novel */}
-      {menu && (
-        <div className="vn-menu mt-3 flex justify-end gap-1.5 pr-1">
-          <button type="button" onClick={() => setAuto((a) => !a)} aria-pressed={auto} className="vn-menu-btn" data-on={auto}>
-            {auto && <span className="vn-auto-dot" aria-hidden />}
-            {menu.auto}
-          </button>
-          <button type="button" onClick={() => setLogOpen(true)} className="vn-menu-btn">
-            {menu.log}
-          </button>
-          {onSkip && (
-            <button type="button" onClick={onSkip} className="vn-menu-btn">
-              {menu.skip} ▸▸
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* histórico das falas já lidas */}
-      {menu && logOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={menu.log}
-          className="vn-log fixed inset-0 z-[75] grid place-items-center bg-ink/85 p-6 backdrop-blur-sm"
-          onClick={() => setLogOpen(false)}
-        >
-          <div className="slant-box w-full max-w-2xl border-4 border-paper bg-ink p-6 shadow-[8px_8px_0_var(--color-pop)]" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-4 flex items-center justify-between">
-              <span className="slant-tag -rotate-2 bg-acid px-3 py-0.5 pr-6 font-display text-xl tracking-widest text-ink">{menu.log}</span>
-              <button type="button" onClick={() => setLogOpen(false)} className="vn-menu-btn" autoFocus>
-                {menu.close} ✕
-              </button>
-            </div>
-            <ol className="max-h-[60vh] space-y-4 overflow-y-auto pr-2">
-              {lines.slice(0, seen + 1).map((line, i) => (
-                <li key={i} className={i === index ? "text-paper" : "text-paper/60"}>
-                  <span className="block font-display text-sm tracking-widest text-pop">{speaker}</span>
-                  {line}
-                </li>
-              ))}
-            </ol>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

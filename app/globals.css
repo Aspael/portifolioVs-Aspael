@@ -1414,53 +1414,6 @@ html.has-reticle * {
   from { opacity: 0; transform: translateY(-24px); }
 }
 
-/* cartão de capítulo: entra, segura e sai */
-.vn-chapter {
-  position: absolute;
-  top: 30%;
-  left: 62%; /* à direita do personagem */
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  translate: -50% 0;
-  pointer-events: none;
-  opacity: 0;
-  animation: vn-chapter 3.6s cubic-bezier(0.2, 0.9, 0.3, 1) calc(var(--enter) + 0.7s) both;
-}
-.vn-chapter > .slant-tag {
-  position: relative;
-  z-index: 1;
-}
-.vn-chapter-title {
-  font-family: var(--font-display);
-  font-size: clamp(56px, 9vw, 130px);
-  line-height: 0.9;
-  letter-spacing: 0.04em;
-  color: var(--color-paper);
-  -webkit-text-stroke: 0.04em var(--color-ink);
-  paint-order: stroke fill;
-  text-shadow: 0.05em 0.05em 0 var(--color-pop), 0.1em 0.1em 0 var(--color-ink);
-  rotate: -3deg;
-}
-.vn-chapter-slash {
-  width: 120%;
-  height: 6px;
-  background: var(--color-blood);
-  rotate: -3deg;
-  transform-origin: left;
-  animation: vn-slash 0.5s cubic-bezier(0.2, 0.9, 0.2, 1) calc(var(--enter) + 0.9s) both;
-}
-@keyframes vn-chapter {
-  0% { opacity: 0; transform: translateX(-80px) skewX(-14deg); }
-  12% { opacity: 1; transform: none; }
-  80% { opacity: 1; transform: none; }
-  100% { opacity: 0; transform: translateX(80px) skewX(14deg); }
-}
-@keyframes vn-slash {
-  from { transform: scaleX(0); }
-}
-
 /* vinheta + faixas de cinema */
 .vn-vignette {
   position: absolute;
@@ -1471,7 +1424,7 @@ html.has-reticle * {
     radial-gradient(ellipse at 50% 55%, transparent 55%, rgb(0 0 0 / 0.6));
 }
 
-/* menu rápido da caixa de diálogo */
+/* botão de fechar (Handbook) */
 .vn-menu-btn {
   display: inline-flex;
   align-items: center;
@@ -1492,24 +1445,6 @@ html.has-reticle * {
   background: var(--color-pop);
   transform: translateY(-2px);
 }
-.vn-menu-btn[data-on="true"] {
-  color: var(--color-ink);
-  background: var(--color-acid);
-}
-.vn-auto-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-blood);
-  animation: blink 0.9s steps(1) infinite;
-}
-.vn-log {
-  animation: vn-fade 0.2s ease-out;
-}
-@keyframes vn-fade {
-  from { opacity: 0; }
-}
-
 /* celular: personagem centralizado atrás da caixa, palco no topo */
 @media (max-width: 767px) {
   .vn-char {
@@ -1536,7 +1471,6 @@ html.has-reticle * {
   .vn-scroll-arrow { margin-left: 0; rotate: -90deg; }
   /* abaixo do seletor de idioma, que fica no canto de cima */
   .vn-place { top: 4.5rem; right: auto; left: 1rem; rotate: -2deg; }
-  .vn-chapter { top: 20%; left: 50%; }
 }
 
 /* ============================================================

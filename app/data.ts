@@ -139,13 +139,8 @@ const pt = {
   ui: {
     langAria: "Idioma",
     // Cena de visual novel (seção inicial)
-    vnChapter: "CAPÍTULO 00",
-    vnChapterTitle: "PRÓLOGO",
     vnDay: "DIA",
     vnNight: "NOITE",
-    vnAuto: "AUTO",
-    vnLog: "HISTÓRICO",
-    vnSkip: "PULAR",
     vnClose: "FECHAR",
     vnHolo: ["LLMs", "AGENTES", "RAG"],
     vnScroll: "TOQUE NO TABLET",
@@ -303,13 +298,8 @@ const en: Content = {
   ui: {
     langAria: "Language",
     // Visual novel scene (opening section)
-    vnChapter: "CHAPTER 00",
-    vnChapterTitle: "PROLOGUE",
     vnDay: "DAY",
     vnNight: "NIGHT",
-    vnAuto: "AUTO",
-    vnLog: "LOG",
-    vnSkip: "SKIP",
     vnClose: "CLOSE",
     vnHolo: ["LLMs", "AGENTS", "RAG"],
     vnScroll: "TAP THE TABLET",

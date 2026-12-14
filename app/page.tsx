@@ -32,8 +32,6 @@ function Hero({ onOpenHandbook }: { onOpenHandbook: (tab?: Tab) => void }) {
           lines={t.dialogue}
           hint={t.dialogueHint}
           ariaLabel={t.dialogueAria}
-          menu={{ auto: t.ui.vnAuto, log: t.ui.vnLog, skip: t.ui.vnSkip, close: t.ui.vnClose }}
-          onSkip={() => onOpenHandbook()}
           onChange={setDialogue}
         />
       </div>
