@@ -50,7 +50,7 @@ export function DialogueBox({
   hint,
   ariaLabel,
   menu,
-  skipTo,
+  onSkip,
   onChange,
 }: {
   speaker: string;
@@ -59,8 +59,8 @@ export function DialogueBox({
   ariaLabel: string;
   /** Rótulos do menu rápido (AUTO / HISTÓRICO / PULAR). Sem eles, o menu não aparece. */
   menu?: Menu;
-  /** Seletor da seção para onde o PULAR leva (ex.: "#perfil") */
-  skipTo?: string;
+  /** O que o PULAR faz (ex.: abrir o Handbook) */
+  onSkip?: () => void;
   /** Avisa a cena qual linha está na tela e se ainda está sendo digitada */
   onChange?: (state: DialogueState) => void;
 }) {
@@ -107,11 +107,6 @@ export function DialogueBox({
     return () => window.removeEventListener("keydown", onKey);
   }, [logOpen]);
 
-  const skip = () => {
-    if (!skipTo) return;
-    document.querySelector(skipTo)?.scrollIntoView({ behavior: "smooth" });
-  };
-
   return (
     <div className="relative w-full max-w-3xl">
       <button type="button" onClick={advance} className="group relative block w-full cursor-pointer text-left" aria-label={ariaLabel}>
@@ -142,8 +137,8 @@ export function DialogueBox({
           <button type="button" onClick={() => setLogOpen(true)} className="vn-menu-btn">
             {menu.log}
           </button>
-          {skipTo && (
-            <button type="button" onClick={skip} className="vn-menu-btn">
+          {onSkip && (
+            <button type="button" onClick={onSkip} className="vn-menu-btn">
               {menu.skip} ▸▸
             </button>
           )}
