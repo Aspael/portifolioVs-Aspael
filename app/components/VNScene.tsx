@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLang } from "./LanguageProvider";
 import { profile, type Lang } from "../data";
 import type { Tab } from "./Handbook";
@@ -11,7 +11,11 @@ import type { Tab } from "./Handbook";
    Camadas (de trás para frente), cada uma com sua profundidade
    para o parallax do mouse:
      céu (estrelas / nuvens e pássaros) → lua ou sol → cidade distante
-     → cidade próxima + letreiros → terraço → partículas → personagem → efeitos
+     → cidade próxima + letreiros → rua → partículas → personagem → efeitos
+
+   O personagem caminha sem sair do lugar; quem anda é o cenário: cidades
+   e rua deslizam para a esquerda, cada uma numa velocidade (as de trás mais
+   devagar), e a calçada acompanha o passo do sprite.
 
    Dia ou noite segue o horário de Manaus: noite das 18h às 6h.
    (Para testar: adicione ?vn=dia ou ?vn=noite no endereço.)
@@ -46,9 +50,10 @@ function buildCity(seed: number, minH: number, maxH: number, minW: number, maxW:
   const blocks: Rect[] = [];
   const tops: Rect[] = []; // antenas e caixas d'água nos telhados
   const wins: Win[] = [];
-  let x = -30;
-  while (x < W + 30) {
-    const w = Math.round(minW + r() * (maxW - minW));
+  // De 0 a W, sem passar da borda: a faixa se repete lado a lado sem emenda
+  let x = 0;
+  while (x < W - 12) {
+    const w = Math.min(Math.round(minW + r() * (maxW - minW)), W - x);
     const h = Math.round(minH + r() * (maxH - minH));
     const y = H - h;
     blocks.push({ x, y, w, h });
@@ -120,9 +125,36 @@ const bits = (() => {
 
 const layer = (depth: number) => ({ "--d": depth }) as CSSProperties;
 
-function City({ data, className }: { data: ReturnType<typeof buildCity>; className: string }) {
+/* Cidade em faixa contínua: o mesmo trecho (W×H) desenhado 3 vezes lado a
+   lado (cópias de verdade, não <use>: assim as cores de dia/noite do CSS
+   valem para todas). A faixa
+   anda 1/3 da largura e volta ao início: como os trechos são iguais, o
+   salto não aparece. `children` (letreiros) se repete em cada trecho. */
+const COPIES = 3;
+
+function City({ data, className, children }: { data: ReturnType<typeof buildCity>; className: string; children?: ReactNode }) {
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" className={className} aria-hidden>
+    <div className={`vn-city ${className}`} aria-hidden>
+      <svg viewBox={`0 0 ${W * COPIES} ${H}`} className="vn-city-svg">
+        {Array.from({ length: COPIES }, (_, i) => (
+          <g key={i} transform={i ? `translate(${W * i} 0)` : undefined}>
+            <CityTile data={data} />
+          </g>
+        ))}
+      </svg>
+      {children &&
+        Array.from({ length: COPIES }, (_, i) => (
+          <div key={i} className="vn-city-tile" style={{ left: `${(i * 100) / COPIES}%`, width: `${100 / COPIES}%` }}>
+            {children}
+          </div>
+        ))}
+    </div>
+  );
+}
+
+function CityTile({ data }: { data: ReturnType<typeof buildCity> }) {
+  return (
+    <>
       <g className="vn-city-body">
         {data.blocks.map((b, i) => (
           <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} />
@@ -144,7 +176,30 @@ function City({ data, className }: { data: ReturnType<typeof buildCity>; classNa
           />
         ))}
       </g>
-    </svg>
+    </>
+  );
+}
+
+/* Rua em primeiro plano: calçada, grade e postes andando no ritmo da
+   caminhada. A faixa tem a largura da tela + 1 trecho (STREET_TILE) e
+   anda exatamente 1 trecho por ciclo, então o laço não aparece. */
+const STREET_TILE = 800; // px; divisível pelas lajes (160) e pela grade (40)
+const lamps = Array.from({ length: 5 }, (_, i) => i * STREET_TILE + 560);
+
+function Street() {
+  return (
+    <div className="vn-street" style={{ "--tile": `${STREET_TILE}px` } as CSSProperties}>
+      <div className="vn-street-move">
+        <div className="vn-fence" />
+        {lamps.map((x) => (
+          <div key={x} className="vn-lamp" style={{ left: x }}>
+            <span className="vn-lamp-head" />
+            <span className="vn-lamp-glow vn-night-only" />
+          </div>
+        ))}
+        <div className="vn-walkway" />
+      </div>
+    </div>
   );
 }
 
@@ -355,30 +410,20 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
 
         {/* cidade distante */}
         <div className="vn-layer" style={layer(10)}>
-          <City data={far} className="vn-city vn-city-far" />
+          <City data={far} className="vn-city-far" />
         </div>
 
-        {/* cidade próxima + letreiros */}
+        {/* cidade próxima + letreiros (os letreiros andam junto com os prédios) */}
         <div className="vn-layer" style={layer(18)}>
-          <City data={near} className="vn-city vn-city-near" />
-          <div className="vn-sign vn-sign-v">{profile.name}</div>
-          <div className="vn-sign vn-sign-lab">AI LAB</div>
+          <City data={near} className="vn-city-near">
+            <div className="vn-sign vn-sign-v">{profile.name}</div>
+            <div className="vn-sign vn-sign-lab">AI LAB</div>
+          </City>
         </div>
 
-        {/* terraço */}
+        {/* rua: grade, postes e calçada */}
         <div className="vn-layer" style={layer(28)}>
-          <div className="vn-floor checker-floor absolute bottom-0 left-1/2 h-[34%] w-[170%] -translate-x-1/2" />
-          <div className="vn-antenna">
-            <span className="vn-antenna-light" />
-          </div>
-          <svg viewBox="0 0 1600 200" preserveAspectRatio="xMidYMax slice" className="vn-rail" aria-hidden>
-            <rect x="0" y="40" width="1600" height="9" className="fill-ink" />
-            <rect x="0" y="40" width="1600" height="2" className="fill-pop/70" />
-            <rect x="0" y="112" width="1600" height="5" className="fill-ink" />
-            {Array.from({ length: 21 }, (_, i) => (
-              <rect key={i} x={i * 80} y="40" width="7" height="160" className="fill-ink" />
-            ))}
-          </svg>
+          <Street />
         </div>
 
         {/* partículas de trás */}

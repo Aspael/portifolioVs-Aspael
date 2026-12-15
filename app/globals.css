@@ -79,15 +79,6 @@ body::after {
   background: repeating-conic-gradient(var(--color-paper) 0 25%, var(--color-ink) 0 50%) 0 0 / 72px 72px;
 }
 
-/* Piso xadrez em perspectiva, sumindo no horizonte */
-.checker-floor {
-  background: repeating-conic-gradient(var(--color-paper) 0 25%, var(--color-ink) 0 50%) 50% 100% / 90px 90px;
-  transform-origin: 50% 100%;
-  transform: perspective(900px) rotateX(52deg);
-  mask-image: linear-gradient(to top, #000 10%, transparent 80%);
-  opacity: 0.55;
-}
-
 /* Holofote rosa vindo de cima */
 .spotlight {
   background:
@@ -211,208 +202,6 @@ body::after {
   50% {
     opacity: 0;
   }
-}
-
-/* ---------- Mira (cursor) ---------- */
-html.has-reticle,
-html.has-reticle * {
-  cursor: none !important;
-}
-.reticle-ring,
-.reticle-dot {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 80;
-  pointer-events: none;
-  display: none;
-}
-.has-reticle .reticle-ring,
-.has-reticle .reticle-dot {
-  display: block;
-}
-.reticle-ring {
-  width: 60px;
-  height: 60px;
-  margin: -30px 0 0 -30px;
-  color: #ff0a7a;
-  filter: drop-shadow(0 0 6px rgba(255, 10, 122, 0.55));
-  transition: scale 0.15s ease, opacity 0.2s, color 0.15s;
-}
-.reticle-art {
-  animation: spin 5s linear infinite;
-}
-.reticle-ring[data-lock="true"] {
-  scale: 0.72;
-  color: var(--color-acid);
-}
-.reticle-ring[data-lock="true"] .reticle-art {
-  animation-duration: 1s;
-}
-.reticle-ring[data-fire="true"] {
-  scale: 1.35;
-  color: var(--color-paper);
-}
-.reticle-tag {
-  position: absolute;
-  left: 100%;
-  top: 100%;
-  background: var(--color-blood);
-  color: var(--color-paper);
-  font-family: var(--font-display);
-  font-size: 14px;
-  letter-spacing: 0.15em;
-  padding: 0 10px 0 6px;
-  rotate: -8deg;
-  clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%);
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.reticle-ring[data-lock="true"] .reticle-tag {
-  opacity: 1;
-}
-.reticle-dot {
-  width: 8px;
-  height: 8px;
-  margin: -4px 0 0 -4px;
-  border-radius: 50%;
-  background: #ff0a7a;
-  box-shadow: 0 0 0 2px var(--color-ink);
-}
-.reticle-ring[data-out="true"],
-.reticle-dot[data-out="true"] {
-  opacity: 0;
-}
-
-/* Mira com imagem (public/cursor/mira.webp) */
-.reticle-ring.has-img {
-  width: 68px;
-  height: 68px;
-  margin: -34px 0 0 -34px;
-  filter: none;
-}
-.reticle-ring.has-img .reticle-art {
-  animation:
-    spin 7s linear infinite,
-    reticle-glow 1.4s ease-in-out infinite alternate;
-  transition: filter 0.15s;
-}
-@keyframes reticle-glow {
-  from {
-    filter: drop-shadow(0 0 2px rgba(255, 120, 0, 0.6)) brightness(1);
-    scale: 0.94;
-  }
-  to {
-    filter: drop-shadow(0 0 10px rgba(255, 60, 0, 0.9)) brightness(1.2);
-    scale: 1.04;
-  }
-}
-/* travou no alvo: encolhe, gira rápido e brilha mais */
-.reticle-ring.has-img[data-lock="true"] {
-  scale: 0.7;
-}
-.reticle-ring.has-img[data-lock="true"] .reticle-art {
-  animation:
-    spin 0.9s linear infinite,
-    reticle-lock 0.35s ease-in-out infinite alternate;
-}
-@keyframes reticle-lock {
-  from {
-    filter: drop-shadow(0 0 6px #ff3c00) brightness(1.2) saturate(1.3);
-  }
-  to {
-    filter: drop-shadow(0 0 16px #ff0a7a) brightness(1.5) saturate(1.5);
-  }
-}
-/* disparo: coice e clarão */
-.reticle-ring.has-img[data-fire="true"] {
-  scale: 1.45;
-}
-.reticle-ring.has-img[data-fire="true"] .reticle-art {
-  filter: brightness(2.4) drop-shadow(0 0 20px #fff3b0);
-}
-
-/* Tiro */
-.shot-flash {
-  position: absolute;
-  width: 70px;
-  height: 70px;
-  margin: -35px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #fffbe0 0%, #ffcf3a 25%, rgba(255, 90, 0, 0.6) 50%, transparent 70%);
-  mix-blend-mode: screen;
-  animation: shot-flash 0.25s ease-out forwards;
-}
-@keyframes shot-flash {
-  from {
-    scale: 0.3;
-    opacity: 1;
-  }
-  to {
-    scale: 1.6;
-    opacity: 0;
-  }
-}
-.shot {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 79;
-  pointer-events: none;
-}
-.shot-ring {
-  position: absolute;
-  width: 20px;
-  height: 20px;
-  margin: -10px;
-  border: 5px solid #ff5a00;
-  box-shadow: 0 0 12px #ff0a7a;
-  border-radius: 50%;
-  animation: shot-ring 0.45s ease-out forwards;
-}
-@keyframes shot-ring {
-  to {
-    scale: 4.5;
-    opacity: 0;
-    border-width: 1px;
-  }
-}
-.shot-shard {
-  position: absolute;
-  width: 4px;
-  height: 14px;
-  margin: -7px -2px;
-  background: var(--color-acid);
-  box-shadow: 0 0 0 1px var(--color-ink);
-  transform: rotate(var(--a)) translateY(-8px);
-  animation: shot-shard 0.4s ease-out forwards;
-}
-@keyframes shot-shard {
-  to {
-    transform: rotate(var(--a)) translateY(-48px) scaleY(0.2);
-    opacity: 0;
-  }
-}
-.shot-word {
-  position: absolute;
-  translate: 16px -48px;
-  rotate: -10deg;
-  font-family: var(--font-display);
-  font-size: 30px;
-  color: var(--color-paper);
-  text-shadow:
-    3px 3px 0 var(--color-blood),
-    -1px -1px 0 var(--color-ink),
-    1px -1px 0 var(--color-ink),
-    -1px 1px 0 var(--color-ink);
-  white-space: nowrap;
-  animation: shot-word 0.65s cubic-bezier(0.2, 1.6, 0.4, 1) forwards;
-}
-@keyframes shot-word {
-  0% { scale: 0.2; opacity: 0; }
-  30% { scale: 1.15; opacity: 1; }
-  70% { scale: 1; opacity: 1; }
-  100% { scale: 1; opacity: 0; translate: 16px -68px; }
 }
 
 /* ---------- Revelar ao rolar ---------- */
@@ -539,6 +328,91 @@ html.has-reticle * {
   .stack-light-in {
     animation: none !important;
   }
+}
+
+/* ---------- Habilidades (aba do tablet): tambor e balas ----------
+   O tablet abre dentro de um .reveal já ligado, então as entradas tocam
+   ao abrir a aba. --i escalona os atrasos. */
+.reveal:not([data-shown="true"]) :is(.anim-slam, .anim-shot, .anim-bar, .anim-rank) {
+  opacity: 0;
+}
+.reveal[data-shown="true"] .anim-slam {
+  animation: a-slam 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.reveal[data-shown="true"] .anim-shot {
+  animation: a-shot 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  animation-delay: calc(0.25s + var(--i, 0) * 70ms);
+}
+.reveal[data-shown="true"] .anim-bar {
+  animation: a-bar 0.3s ease-out both;
+  animation-delay: calc(0.2s + var(--i, 0) * 90ms);
+  transform-origin: left center;
+}
+.reveal[data-shown="true"] .anim-rank {
+  animation: a-slam 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  animation-delay: calc(0.2s + var(--i, 0) * 90ms);
+}
+/* ---------- Habilidades: balas e tambor ---------- */
+/* Formato de bala: corpo reto e ponta afinada */
+.truth-bullet {
+  clip-path: polygon(0 0, 86% 0, 94% 18%, 100% 50%, 94% 82%, 86% 100%, 0 100%);
+}
+.truth-bullet.is-on {
+  filter: drop-shadow(0 0 10px var(--color-pop)) drop-shadow(0 0 2px var(--color-paper));
+  animation: bullet-load 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes bullet-load {
+  from { transform: translateX(-18px) scale(0.96); }
+}
+/* O tambor gira com "estalo" a cada troca */
+.cylinder-spin {
+  transition: rotate 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+/* Ficha de competências */
+.comp-pip {
+  /* mesmo formato de bala da lista de habilidades */
+  clip-path: polygon(0 0, 82% 0, 100% 50%, 82% 100%, 0 100%);
+}
+.comp-row {
+  transition: background-color 0.15s, translate 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.comp-row:hover {
+  background: color-mix(in oklab, var(--color-pop) 18%, transparent);
+  translate: 6px 0;
+}
+.comp-row:hover .comp-badge {
+  background: var(--color-acid);
+  border-color: var(--color-ink);
+}
+.comp-row:hover .comp-badge + span {
+  color: var(--color-ink);
+}
+
+/* Imagem da habilidade no centro do tambor: "pula" ao trocar */
+.skill-icon {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: skill-icon 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes skill-icon {
+  from { opacity: 0; transform: scale(0.3) rotate(-25deg); }
+}
+/* Texto do painel "carrega" quando a habilidade muda */
+.skill-load {
+  animation: skill-load 0.3s ease-out both;
+}
+@keyframes skill-load {
+  from { opacity: 0; transform: translateX(-16px) skewX(-10deg); }
+}
+
+@keyframes a-slam {
+  from { opacity: 0; transform: scale(2.2) rotate(-8deg); }
+}
+@keyframes a-shot {
+  from { opacity: 0; transform: translateX(-110%) skewX(-20deg); }
+}
+@keyframes a-bar {
+  from { transform: scaleX(0); }
 }
 
 /* ---------- Dev Handbook (aparelho do Perfil) ---------- */
@@ -888,23 +762,39 @@ html.has-reticle * {
   mask-image: linear-gradient(115deg, transparent 35%, #000 85%);
 }
 
-/* cidades */
+/* cidades: faixas contínuas andando para a esquerda (3 trechos iguais;
+   andar 1/3 da faixa = um trecho, então o recomeço não aparece) */
 .vn-city {
   position: absolute;
-  inset-inline: 0;
+  left: 0;
+  aspect-ratio: 8 / 1; /* 3 trechos de 1600×600 */
+  animation: vn-pan linear infinite;
+}
+.vn-city-svg {
+  display: block;
   width: 100%;
+  height: 100%;
+}
+.vn-city-tile {
+  position: absolute;
+  inset-block: 0;
+}
+@keyframes vn-pan {
+  to { transform: translateX(-33.3333%); }
 }
 .vn-city-far {
   height: 72%;
   bottom: 22%;
   opacity: 0.9;
+  animation-duration: 120s;
 }
 .vn-city-far .vn-city-body {
   fill: #24112c;
 }
 .vn-city-near {
   height: 70%;
-  bottom: 14%;
+  bottom: 15%;
+  animation-duration: 48s;
 }
 .vn-city-near .vn-city-body {
   fill: #0e0912;
@@ -928,19 +818,20 @@ html.has-reticle * {
   box-shadow: 0 0 18px -2px currentColor, inset 0 0 14px -4px currentColor;
 }
 .vn-sign-v {
-  right: 7%;
-  bottom: 40%;
+  left: 74%;
+  bottom: 22%;
   writing-mode: vertical-rl;
   text-orientation: upright;
+  white-space: nowrap;
   padding: 0.4em 0.25em;
   line-height: 1;
-  font-size: clamp(14px, 1.8vw, 26px);
+  font-size: clamp(12px, 1.5vw, 22px);
   letter-spacing: 0.15em;
   animation: vn-flicker 6s steps(1) infinite;
 }
 .vn-sign-lab {
-  left: 24%;
-  bottom: 52%;
+  left: 26%;
+  bottom: 60%;
   padding: 0.1em 0.5em;
   font-size: clamp(12px, 1.4vw, 20px);
   letter-spacing: 0.2em;
@@ -953,56 +844,99 @@ html.has-reticle * {
   20% { opacity: 0.8; }
 }
 
-/* terraço: piso sem mask-image, sumindo com um degradê na cor do horizonte */
-.vn .vn-floor {
-  --fade: #0e0912;
-  background:
-    linear-gradient(to bottom, var(--fade) 0%, transparent 75%),
-    repeating-conic-gradient(var(--color-paper) 0 25%, var(--color-ink) 0 50%) 50% 100% / 90px 90px;
-  mask-image: none;
+/* rua em primeiro plano: anda 1 trecho (--tile) por ciclo, no ritmo do passo */
+.vn-street {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
-.vn[data-time="day"] .vn-floor {
-  --fade: #5d6c98;
+.vn-street-move {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: calc(100% + var(--tile));
+  animation: vn-walk 2.6s linear infinite;
 }
-.vn-rail {
+@keyframes vn-walk {
+  to { transform: translateX(calc(-1 * var(--tile))); }
+}
+/* calçada: lajes de 160px, borda de cima com luz neon */
+.vn-walkway {
   position: absolute;
   inset-inline: 0;
   bottom: 0;
-  width: 100%;
-  height: 24%;
+  height: 16%;
+  --edge: var(--color-pop);
+  --slab: #1d1124;
+  --slab-low: #0f0914;
+  --joint: #060509;
+  background:
+    linear-gradient(to bottom, var(--edge) 0 3px, rgb(0 0 0 / 0.45) 3px 12px, transparent 12px),
+    repeating-linear-gradient(90deg, var(--joint) 0 3px, transparent 3px 160px),
+    linear-gradient(to bottom, var(--slab), var(--slab-low));
+  box-shadow: 0 -10px 24px -10px var(--edge);
 }
-.vn-antenna {
+/* grade no fundo da calçada (barras a cada 40px) */
+.vn-fence {
   position: absolute;
-  left: 5%;
+  inset-inline: 0;
   bottom: 16%;
-  width: 5px;
-  height: 46%;
-  background: var(--color-ink);
-  box-shadow: 1px 0 0 rgb(255 47 142 / 0.6);
+  height: 11%;
+  background:
+    linear-gradient(var(--color-ink), var(--color-ink)) 0 0 / 100% 7px no-repeat,
+    linear-gradient(rgb(255 47 142 / 0.6), rgb(255 47 142 / 0.6)) 0 0 / 100% 2px no-repeat,
+    linear-gradient(var(--color-ink), var(--color-ink)) 0 55% / 100% 4px no-repeat,
+    repeating-linear-gradient(90deg, var(--color-ink) 0 6px, transparent 6px 40px);
 }
-.vn-antenna::before {
+/* postes com luminária e cone de luz (à noite) */
+.vn-lamp {
+  position: absolute;
+  bottom: 14%;
+  width: 9px;
+  height: 74%;
+  margin-left: -4px;
+  background: linear-gradient(90deg, #2a2030, var(--color-ink) 60%);
+}
+.vn-lamp::before {
   content: "";
   position: absolute;
-  left: -14px;
-  top: 22%;
-  width: 33px;
-  height: 4px;
+  bottom: 0;
+  left: -7px;
+  width: 23px;
+  height: 22px;
   background: var(--color-ink);
+  clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%);
 }
-.vn-antenna-light {
+.vn-lamp-head {
   position: absolute;
-  left: 50%;
-  top: -6px;
-  width: 10px;
-  height: 10px;
-  margin-left: -5px;
-  border-radius: 50%;
-  background: var(--color-blood);
-  box-shadow: 0 0 12px 3px var(--color-blood);
-  animation: vn-beacon 2s ease-in-out infinite;
+  top: 0;
+  right: 0;
+  width: 60px;
+  height: 7px;
+  background: var(--color-ink);
+  border-radius: 4px 0 0 4px;
 }
-@keyframes vn-beacon {
-  50% { opacity: 0.15; transform: scale(0.7); }
+.vn-lamp-head::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: 4px;
+  width: 30px;
+  height: 11px;
+  background: var(--color-ink);
+  border-bottom: 4px solid var(--color-acid);
+  border-radius: 6px 6px 2px 2px;
+  box-shadow: 0 6px 16px 2px rgb(255 230 120 / 0.55);
+}
+.vn-lamp-glow {
+  position: absolute;
+  top: 18px;
+  left: -176px;
+  width: 260px;
+  height: calc(100% - 6px);
+  background: radial-gradient(ellipse 50% 90% at 50% 0, rgb(255 236 160 / 0.3), transparent 75%);
+  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+  pointer-events: none;
 }
 
 /* partículas de dados subindo */
@@ -1528,6 +1462,23 @@ html.has-reticle * {
 .vn[data-time="day"] .vn-city-far .vn-city-body { fill: #a9bfe8; }
 .vn[data-time="day"] .vn-city-near .vn-city-body { fill: #5d6c98; }
 .vn[data-time="day"] .vn-city-far .vn-wins { display: none; }
+.vn[data-time="day"] .vn-walkway {
+  --edge: #fff;
+  --slab: #b8a8c6;
+  --slab-low: #8e7da0;
+  --joint: rgb(60 40 80 / 0.4);
+  box-shadow: none;
+}
+.vn[data-time="day"] .vn-fence {
+  background:
+    linear-gradient(#3a2d4a, #3a2d4a) 0 0 / 100% 7px no-repeat,
+    linear-gradient(#3a2d4a, #3a2d4a) 0 55% / 100% 4px no-repeat,
+    repeating-linear-gradient(90deg, #3a2d4a 0 6px, transparent 6px 40px);
+}
+.vn[data-time="day"] .vn-lamp-head::after {
+  border-bottom-color: #f6f1e7;
+  box-shadow: none;
+}
 .vn[data-time="day"] .vn-wins rect {
   fill: #e6f5ff;
   opacity: 0.55;
