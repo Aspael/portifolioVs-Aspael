@@ -6,9 +6,6 @@ import { HandbookModal, type Tab } from "./components/Handbook";
 import { DialogueBox, type DialogueState } from "./components/DialogueBox";
 import { VNScene } from "./components/VNScene";
 import { LangToggle, useLang } from "./components/LanguageProvider";
-import { Marquee } from "./components/Marquee";
-import { Footer } from "./components/Footer";
-import { StackLayer, StackScope } from "./components/StickyStack";
 
 function Hero({ onOpenHandbook }: { onOpenHandbook: (tab?: Tab) => void }) {
   const { t, lang } = useLang();
@@ -32,8 +29,6 @@ function Hero({ onOpenHandbook }: { onOpenHandbook: (tab?: Tab) => void }) {
           lines={t.dialogue}
           hint={t.dialogueHint}
           ariaLabel={t.dialogueAria}
-          menu={{ auto: t.ui.vnAuto, log: t.ui.vnLog, skip: t.ui.vnSkip, close: t.ui.vnClose }}
-          onSkip={() => onOpenHandbook()}
           onChange={setDialogue}
         />
       </div>
@@ -42,7 +37,6 @@ function Hero({ onOpenHandbook }: { onOpenHandbook: (tab?: Tab) => void }) {
 }
 
 export default function Home() {
-  const { t } = useLang();
   // Aba com que o Handbook abre; null = fechado
   const [handbook, setHandbook] = useState<Tab | null>(null);
   const openHandbook = useCallback((tab: Tab = "profile") => setHandbook(tab), []);
@@ -51,18 +45,9 @@ export default function Home() {
   return (
     <>
       <LangToggle />
-      {/* Cada seção é uma camada: fica presa e a próxima sobe por cima */}
-      <StackScope count={2}>
-        <main className="contents">
-          <StackLayer index={0}>
-            <Hero onOpenHandbook={openHandbook} />
-          </StackLayer>
-        </main>
-        <StackLayer index={1} last softIn edge={false}>
-          <Marquee className="relative z-10 -mt-2 -rotate-1 bg-acid text-ink" words={t.ui.marquee1} numbered={false} />
-          <Footer />
-        </StackLayer>
-      </StackScope>
+      <main>
+        <Hero onOpenHandbook={openHandbook} />
+      </main>
 
       {handbook && <HandbookModal tab={handbook} onClose={closeHandbook} />}
     </>

@@ -477,7 +477,7 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
         </div>
 
         {/* fala 4: cartões para as seções */}
-        <nav className="vn-beat vn-cards" data-show={beat === 3} aria-label={t.ui.vnChapterTitle}>
+        <nav className="vn-beat vn-cards" data-show={beat === 3}>
           {cards.map((c, i) => (
             <button
               key={c.tab}
@@ -508,12 +508,6 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
         <span className="vn-place-time">{time}</span>
       </div>
 
-      {/* cartão de capítulo (aparece uma vez depois da intro) */}
-      <div className="vn-chapter" aria-hidden>
-        <span className="slant-tag -rotate-2 bg-acid px-3 py-0.5 pr-6 font-text text-xs font-bold tracking-[0.3em] text-ink">{t.ui.vnChapter}</span>
-        <span className="vn-chapter-title">{t.ui.vnChapterTitle}</span>
-        <span className="vn-chapter-slash" />
-      </div>
     </div>
   );
 }
