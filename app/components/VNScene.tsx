@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLang } from "./LanguageProvider";
-import type { Lang } from "../data";
+import { profile, type Lang } from "../data";
 import type { Tab } from "./Handbook";
 
 /* ============================================================
@@ -361,7 +361,7 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
         {/* cidade próxima + letreiros */}
         <div className="vn-layer" style={layer(18)}>
           <City data={near} className="vn-city vn-city-near" />
-          <div className="vn-sign vn-sign-v">ASPAEL</div>
+          <div className="vn-sign vn-sign-v">{profile.name}</div>
           <div className="vn-sign vn-sign-lab">AI LAB</div>
         </div>
 

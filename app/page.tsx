@@ -25,7 +25,7 @@ function Hero({ onOpenHandbook }: { onOpenHandbook: (tab?: Tab) => void }) {
       <div className="mt-auto w-full md:ml-auto md:mr-4 md:w-[min(48rem,56vw)]">
         <DialogueBox
           key={lang}
-          speaker={profile.handle.toUpperCase()}
+          speaker={profile.name}
           lines={t.dialogue}
           hint={t.dialogueHint}
           ariaLabel={t.dialogueAria}

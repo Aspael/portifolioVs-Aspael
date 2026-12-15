@@ -519,13 +519,6 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
               </div>
             </div>
 
-            {/* rodapé da tela: frase */}
-            <p className="relative flex items-center border-t-2 border-paper/10 bg-paper px-3 py-2 font-vt text-xl text-ink sm:text-2xl">
-              <span className="hb-neon mr-3 inline-grid size-8 place-items-center rounded-md bg-ink align-middle text-pop">
-                <CommsIcon />
-              </span>
-              {t.motto}
-            </p>
           </div>
 
           {/* camadas de vidro: linhas de varredura, reflexo e vinheta */}
