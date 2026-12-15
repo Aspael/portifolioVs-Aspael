@@ -146,7 +146,6 @@ const pt = {
     vnScroll: "TOQUE NO TABLET",
     vnTablet: "Abrir o Handbook",
     contact: "CONTATO",
-    marquee1: ["LLMs", "AGENTES DE IA", "RAG", "ENGENHARIA DE CONTEXTO", "AVALIAÇÃO DE MODELOS"],
     marquee2: ["ABERTO A OPORTUNIDADES", "PROJETOS AUTÔNOMOS", "COLABORAÇÕES"],
     section: "SEÇÃO",
     profileKicker: "PERFIL PROFISSIONAL",
@@ -190,11 +189,9 @@ const pt = {
     email: "E-MAIL",
     rights: "Todos os direitos reservados",
     backToTop: "VOLTAR AO TOPO ▲",
-    footerKicker: "TAMBÉM DISPONÍVEL",
     footerTitle: "ALÉM DE IA,",
     footerText: "também estou disponível para desenvolvimento de software.",
     footerTags: ["SISTEMAS WEB", "APIs", "AUTOMAÇÕES", "FERRAMENTAS"],
-    footerCta: "VAMOS CONVERSAR ▶",
   },
 };
 
@@ -305,7 +302,6 @@ const en: Content = {
     vnScroll: "TAP THE TABLET",
     vnTablet: "Open the Handbook",
     contact: "CONTACT",
-    marquee1: ["LLMs", "AI AGENTS", "RAG", "CONTEXT ENGINEERING", "MODEL EVALUATION"],
     marquee2: ["OPEN TO OPPORTUNITIES", "FREELANCE PROJECTS", "COLLABORATIONS"],
     section: "SECTION",
     profileKicker: "PROFESSIONAL PROFILE",
@@ -349,11 +345,9 @@ const en: Content = {
     email: "EMAIL",
     rights: "All rights reserved",
     backToTop: "BACK TO TOP ▲",
-    footerKicker: "ALSO AVAILABLE",
     footerTitle: "BEYOND AI,",
     footerText: "I'm also available for software development.",
     footerTags: ["WEB SYSTEMS", "APIs", "AUTOMATIONS", "TOOLING"],
-    footerCta: "LET'S TALK ▶",
   },
 };
 
