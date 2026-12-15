@@ -17,6 +17,7 @@ import {
   SparkIcon,
 } from "./ProfileIcons";
 import { GithubIcon, LinkedinIcon, MailIcon } from "./SocialIcons";
+import { SkillBullets } from "./SkillBullets";
 
 export type Tab = "profile" | "skills" | "cases" | "contact";
 
@@ -135,85 +136,9 @@ function ProfilePanel({ booted }: { booted: boolean }) {
   );
 }
 
-/* ---------------- Aba: Habilidades ---------------- */
-function SkillsPanel() {
-  const { t } = useLang();
-  const [group, setGroup] = useState<number | "all">("all");
-  const all = group === "all" ? t.arsenal.flatMap((g) => g.items) : (t.arsenal[group] ?? t.arsenal[0]).items;
-  const [sel, setSel] = useState(all[0].name);
-  const current = all.find((s) => s.name === sel) ?? all[0];
-
-  return (
-    <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-      {/* níveis em barras segmentadas */}
-      <div>
-        <PanelTitle>{t.ui.levels}</PanelTitle>
-        <ul className="grid gap-3.5 rounded-lg border-2 border-paper/15 bg-ink/40 p-4">
-          {t.stats.map((s, i) => (
-            <li key={s.label} className="hb-item" style={idx(i)}>
-              <div className="flex items-center justify-between gap-2 font-pixel text-[7px] leading-relaxed sm:text-[8px]">
-                <span className="text-pop">{s.label}</span>
-                <span className="shrink-0 text-acid">{s.rank}</span>
-              </div>
-              <div className="mt-1.5 flex gap-1">
-                {Array.from({ length: 5 }, (_, k) => (
-                  <span
-                    key={k}
-                    className={`h-3 flex-1 rounded-[2px] ${k < s.value ? "hb-seg-on" : "bg-paper/10"}`}
-                    style={{ "--k": i + k } as CSSProperties}
-                  />
-                ))}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {/* tecnologias: grade de ícones neon + leitura da selecionada */}
-      <div>
-        <PanelTitle>{t.ui.skillsTitle}</PanelTitle>
-        <Chips
-          options={[{ id: "all" as const, label: t.ui.all }, ...t.arsenal.map((g, gi) => ({ id: gi, label: g.group }))]}
-          value={group}
-          onChange={setGroup}
-        />
-        <div key={current.name} className="hb-switch mb-3 flex items-center gap-4 rounded-lg border-2 border-pop/40 bg-ink/50 p-3">
-          <span className="hb-neon grid size-14 shrink-0 place-items-center rounded-md text-acid">
-            <Glyph icon={current.icon} className="size-8" />
-          </span>
-          <div className="min-w-0">
-            <p className="font-pixel text-[9px] leading-relaxed text-pop">{current.name}</p>
-            <p className="font-vt text-lg leading-tight text-paper/80">{current.desc}</p>
-          </div>
-        </div>
-        <ul key={group} className="grid grid-cols-5 gap-2 sm:grid-cols-7">
-          {all.map((s, i) => (
-            <li key={s.name} className="hb-item" style={idx(i * 0.5)}>
-              <button
-                type="button"
-                title={s.name}
-                aria-label={s.name}
-                aria-pressed={s.name === current.name}
-                onMouseEnter={() => setSel(s.name)}
-                onFocus={() => setSel(s.name)}
-                onClick={() => setSel(s.name)}
-                className={`hb-neon hb-tile grid aspect-square w-full place-items-center rounded-md ${
-                  s.name === current.name ? "text-acid" : "text-pop"
-                }`}
-              >
-                <Glyph icon={s.icon} className="size-5 sm:size-6" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
 /* ---------------- Aba: Projetos ----------------
-   Mesmo formato da aba Habilidades: lista à esquerda (como a dos níveis),
-   leitura do projeto selecionado à direita e a stack em ícones neon. */
+   Lista à esquerda, leitura do projeto selecionado à direita e a stack
+   em ícones neon. */
 const catIcon: Record<CaseCategory, ReactNode> = {
   ia: <SparkIcon />,
   rpa: <BotIcon />,
@@ -513,7 +438,7 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
                 className={`relative md:min-h-[460px] ${booted ? "hb-switch" : ""}`}
               >
                 {tab === "profile" && <ProfilePanel booted={booted} />}
-                {tab === "skills" && <SkillsPanel />}
+                {tab === "skills" && <SkillBullets />}
                 {tab === "cases" && <CasesPanel />}
                 {tab === "contact" && <ContactPanel />}
               </div>

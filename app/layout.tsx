@@ -3,7 +3,6 @@ import { Anton, M_PLUS_1p, Press_Start_2P, Space_Mono, VT323 } from "next/font/g
 import "./globals.css";
 import { content, profile } from "./data";
 import { LanguageProvider } from "./components/LanguageProvider";
-import { Reticle } from "./components/Reticle";
 
 // Só os pesos realmente usados (menos arquivos de fonte para baixar).
 // A fonte de código aparece só mais abaixo, então não é pré-carregada.
@@ -27,7 +26,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-svh">
         <LanguageProvider>{children}</LanguageProvider>
-        <Reticle src="/cursor/mira.webp" />
       </body>
     </html>
   );
