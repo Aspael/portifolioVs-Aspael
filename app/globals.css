@@ -416,18 +416,98 @@ body::after {
 }
 
 /* ---------- Dev Handbook (aparelho do Perfil) ---------- */
+/* Corpo do tablet: PNG 3D em 9 fatias, então a moldura acompanha qualquer
+   tamanho de conteúdo sem deformar os cantos. --bz é a largura da moldura. */
 .hb-device {
-  transform: perspective(1600px) rotateX(2deg);
-  box-shadow:
-    inset 0 2px 0 rgb(255 255 255 / 0.1),
-    inset 0 -6px 0 rgb(0 0 0 / 0.6),
-    14px 14px 0 var(--color-pop);
+  --bz: 30px;
+  border: var(--bz) solid transparent;
+  border-image: url("/3d/frame.png") 112 / var(--bz) stretch;
+  border-radius: calc(var(--bz) * 0.8);
+  box-shadow: 8px 8px 0 var(--color-pop);
 }
-.hb-bezel {
-  background: linear-gradient(160deg, #26202b, #050407);
-  box-shadow:
-    inset 0 3px 8px rgb(0 0 0 / 0.9),
-    inset 0 -1px 0 rgb(255 255 255 / 0.08);
+@media (min-width: 640px) {
+  .hb-device {
+    --bz: 48px;
+    box-shadow: 14px 14px 0 var(--color-pop);
+  }
+}
+.hb-inner {
+  margin: calc(var(--bz) * -0.24);
+}
+.hb-top,
+.hb-buttons {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  align-items: center;
+  height: calc(var(--bz) * 0.68);
+}
+.hb-top {
+  top: calc(var(--bz) * -0.95);
+  gap: 6px;
+  padding-inline: 14px;
+}
+.hb-buttons {
+  bottom: calc(var(--bz) * -0.95);
+  justify-content: space-between;
+  padding-inline: 14px;
+}
+.hb-buttons img {
+  width: calc(var(--bz) * 0.58);
+  height: auto;
+}
+.hb-speaker {
+  width: 72px;
+  height: 6px;
+  border-radius: 99px;
+  background: rgb(0 0 0 / 0.55);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.18);
+}
+.hb-top .hb-speaker {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+}
+
+/* objetos 3D */
+.art3d {
+  user-select: none;
+  object-fit: contain;
+}
+.hb-float {
+  animation: vn-float 2.4s ease-in-out infinite alternate;
+}
+.hb-pop3d {
+  animation: skill-icon 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.hb-tab-art {
+  margin-block: -4px;
+  transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.hb-tab:hover .hb-tab-art,
+.hb-tab[aria-selected="true"] .hb-tab-art {
+  transform: scale(1.15) rotate(-6deg);
+}
+/* tecla de atalho com espessura: afunda ao apertar */
+.hb-key {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 6px 10px;
+  border-radius: 12px;
+  border: 2px solid var(--color-ink);
+  background: linear-gradient(#3a3046, #231b2c);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.16), 0 6px 0 var(--color-pop);
+  transition: translate 0.12s, box-shadow 0.12s;
+}
+.hb-key:hover,
+.hb-key:focus-visible {
+  color: var(--color-acid);
+}
+.hb-key:active {
+  translate: 0 5px;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.16), 0 1px 0 var(--color-pop);
 }
 .hb-screen {
   box-shadow:
@@ -441,9 +521,6 @@ body::after {
 }
 @keyframes hb-led {
   50% { opacity: 0.35; }
-}
-.hb-btn {
-  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.45), 0 2px 0 rgb(0 0 0 / 0.6);
 }
 
 /* grade da tela + brilho que segue o mouse */

@@ -3,6 +3,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { caseCategories, getCases, profile, type CaseCategory } from "../data";
 import { useLang } from "./LanguageProvider";
+import { Art3D, type Art } from "./Art3D";
 import {
   AgeIcon,
   BanIcon,
@@ -359,22 +360,18 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
   };
 
   return (
-    <div className="hb-device relative mx-auto max-w-6xl rounded-[2.25rem] border-4 border-ink bg-ink p-3 sm:p-5">
-      {/* topo do aparelho: luzes, alto-falante, usuário */}
-      <div className="flex items-center justify-between px-3 pb-3 sm:px-4">
-        <div className="flex items-center gap-1.5" aria-hidden>
-          <span className="hb-led size-2.5 rounded-full bg-pop" />
-          <span className="size-2.5 rounded-full bg-acid" />
-          <span className="size-2.5 rounded-full bg-paper/30" />
-        </div>
-        <span className="hidden h-1.5 w-24 rounded-full bg-paper/15 shadow-[inset_0_1px_2px_#000] sm:block" aria-hidden />
-        {/* espaçador para manter o alto-falante centralizado */}
-        <span className="w-[42px]" aria-hidden />
+    <div className="hb-device relative mx-auto max-w-6xl">
+      {/* luzes e alto-falante, por cima da moldura 3D */}
+      <div className="hb-top" aria-hidden>
+        <span className="hb-led size-2.5 rounded-full bg-pop" />
+        <span className="size-2.5 rounded-full bg-acid" />
+        <span className="size-2.5 rounded-full bg-paper/30" />
+        <span className="hb-speaker" />
       </div>
 
-      {/* moldura da tela (profundidade) */}
-      <div className="hb-bezel rounded-2xl p-1.5 sm:p-2">
-        <div onPointerMove={trackGrid} className="hb-screen group/screen relative overflow-hidden rounded-xl bg-[#120d16] text-paper">
+      {/* a tela avança sobre a parte de dentro da moldura */}
+      <div className="hb-inner">
+        <div onPointerMove={trackGrid} className="hb-screen group/screen relative overflow-hidden rounded-[10px] bg-[#120d16] text-paper">
           {/* conteúdo que "liga" como uma TV */}
           <div className="hb-power relative">
             <div className="hb-grid pointer-events-none absolute inset-0" />
@@ -456,11 +453,11 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
         </div>
       </div>
 
-      {/* botões físicos do aparelho */}
-      <div className="flex items-center justify-between px-6 pt-4" aria-hidden>
-        <span className="hb-btn size-6 rounded-full bg-pop" />
-        <span className="h-2 w-16 rounded-full bg-paper/15 shadow-[inset_0_1px_2px_#000]" />
-        <span className="hb-btn size-6 rounded-full bg-acid" />
+      {/* botões físicos 3D do aparelho */}
+      <div className="hb-buttons" aria-hidden>
+        <Art3D name="btn-pop" size={64} />
+        <span className="hb-speaker" />
+        <Art3D name="btn-acid" size={64} />
       </div>
     </div>
   );
