@@ -826,17 +826,9 @@ body::after {
 .vn-city {
   position: absolute;
   left: 0;
-  aspect-ratio: 8 / 1; /* 3 trechos de 1600×600 */
+  aspect-ratio: 8 / 1; /* 3 trechos de 2000×750 */
+  background-size: 33.3333% 100%;
   animation: vn-pan linear infinite;
-}
-.vn-city-svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.vn-city-tile {
-  position: absolute;
-  inset-block: 0;
 }
 @keyframes vn-pan {
   to { transform: translateX(-33.3333%); }
@@ -847,61 +839,15 @@ body::after {
   opacity: 0.9;
   animation-duration: 120s;
 }
-.vn-city-far .vn-city-body {
-  fill: #24112c;
-}
+.vn[data-time="night"] .vn-city-far { background-image: url("/3d/city-far-night.png"); }
+.vn[data-time="day"] .vn-city-far { background-image: url("/3d/city-far-day.png"); }
 .vn-city-near {
   height: 70%;
   bottom: 15%;
   animation-duration: 48s;
 }
-.vn-city-near .vn-city-body {
-  fill: #0e0912;
-}
-.vn-win-blink {
-  animation: vn-win 7s steps(1) infinite;
-}
-@keyframes vn-win {
-  0%, 60% { opacity: 0.85; }
-  61%, 85% { opacity: 0.08; }
-}
-
-/* letreiros neon */
-.vn-sign {
-  position: absolute;
-  font-family: var(--font-display);
-  color: var(--color-pop);
-  border: 3px solid currentColor;
-  background: rgb(11 11 15 / 0.85);
-  text-shadow: 0 0 8px currentColor, 0 0 22px currentColor;
-  box-shadow: 0 0 18px -2px currentColor, inset 0 0 14px -4px currentColor;
-}
-.vn-sign-v {
-  left: 74%;
-  bottom: 22%;
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  white-space: nowrap;
-  padding: 0.4em 0.25em;
-  line-height: 1;
-  font-size: clamp(12px, 1.5vw, 22px);
-  letter-spacing: 0.15em;
-  animation: vn-flicker 6s steps(1) infinite;
-}
-.vn-sign-lab {
-  left: 26%;
-  bottom: 60%;
-  padding: 0.1em 0.5em;
-  font-size: clamp(12px, 1.4vw, 20px);
-  letter-spacing: 0.2em;
-  color: var(--color-acid);
-  animation: vn-flicker 4.3s steps(1) 1.2s infinite;
-}
-@keyframes vn-flicker {
-  0%, 18%, 22%, 64%, 100% { opacity: 1; }
-  19%, 21%, 65% { opacity: 0.25; }
-  20% { opacity: 0.8; }
-}
+.vn[data-time="night"] .vn-city-near { background-image: url("/3d/city-near-night.png"); }
+.vn[data-time="day"] .vn-city-near { background-image: url("/3d/city-near-day.png"); }
 
 /* rua em primeiro plano: anda 1 trecho (--tile) por ciclo, no ritmo do passo */
 .vn-street {
@@ -1405,7 +1351,6 @@ body::after {
     width: min(88vw, 420px);
     translate: -50% 0;
   }
-  .vn-sign-lab { display: none; }
   /* no celular a etiqueta do tablet não cabe ao lado: vai para baixo dele */
   .vn-tablet-tag { top: calc(100% + 8px); left: 50%; translate: -50% 0; }
   /* no celular o personagem fica embaixo do palco: a seta aponta para baixo */
@@ -1509,10 +1454,7 @@ body::after {
   100% { transform: translateX(450%); }
 }
 
-/* cidade de dia: tons claros, janelas refletindo o céu */
-.vn[data-time="day"] .vn-city-far .vn-city-body { fill: #a9bfe8; }
-.vn[data-time="day"] .vn-city-near .vn-city-body { fill: #5d6c98; }
-.vn[data-time="day"] .vn-city-far .vn-wins { display: none; }
+/* rua de dia */
 .vn[data-time="day"] .vn-walkway {
   --edge: #fff;
   --slab: #b8a8c6;

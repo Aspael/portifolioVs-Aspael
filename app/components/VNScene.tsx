@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLang } from "./LanguageProvider";
-import { profile, type Lang } from "../data";
+import type { Lang } from "../data";
 import type { Tab } from "./Handbook";
 import { Art3D, type Art } from "./Art3D";
 
@@ -38,46 +38,8 @@ function seeded(seed: number) {
   };
 }
 
-const W = 1600;
-const H = 600;
 const NIGHT_FROM = 18; // 18:00
 const DAY_FROM = 6; // 06:00
-
-type Rect = { x: number; y: number; w: number; h: number };
-type Win = Rect & { c: string; blink?: number };
-
-function buildCity(seed: number, minH: number, maxH: number, minW: number, maxW: number, litChance: number) {
-  const r = seeded(seed);
-  const blocks: Rect[] = [];
-  const tops: Rect[] = []; // antenas e caixas d'água nos telhados
-  const wins: Win[] = [];
-  // De 0 a W, sem passar da borda: a faixa se repete lado a lado sem emenda
-  let x = 0;
-  while (x < W - 12) {
-    const w = Math.min(Math.round(minW + r() * (maxW - minW)), W - x);
-    const h = Math.round(minH + r() * (maxH - minH));
-    const y = H - h;
-    blocks.push({ x, y, w, h });
-    const roof = r();
-    if (roof < 0.25) tops.push({ x: x + Math.round(w * 0.6), y: y - 46, w: 3, h: 46 });
-    else if (roof < 0.4) tops.push({ x: x + 10, y: y - 14, w: Math.round(w * 0.35), h: 14 });
-
-    // janelas acesas (só as acesas são desenhadas)
-    for (let wy = y + 14; wy < H - 12; wy += 18) {
-      for (let wx = x + 8; wx < x + w - 10; wx += 14) {
-        if (r() > litChance) continue;
-        const k = r();
-        const c = k < 0.5 ? "var(--color-acid)" : k < 0.8 ? "var(--color-pop)" : "var(--color-paper)";
-        wins.push({ x: wx, y: wy, w: 6, h: 9, c, blink: r() < 0.07 ? Math.round(r() * 80) / 10 : undefined });
-      }
-    }
-    x += w + Math.round(r() * 8);
-  }
-  return { blocks, tops, wins };
-}
-
-const far = buildCity(7, 120, 300, 40, 110, 0.05);
-const near = buildCity(21, 170, 380, 70, 150, 0.2);
 
 // Estrelas: x %, y %, tamanho, pisca?
 const stars = (() => {
@@ -126,59 +88,12 @@ const bits = (() => {
 
 const layer = (depth: number) => ({ "--d": depth }) as CSSProperties;
 
-/* Cidade em faixa contínua: o mesmo trecho (W×H) desenhado 3 vezes lado a
-   lado (cópias de verdade, não <use>: assim as cores de dia/noite do CSS
-   valem para todas). A faixa
-   anda 1/3 da largura e volta ao início: como os trechos são iguais, o
-   salto não aparece. `children` (letreiros) se repete em cada trecho. */
-const COPIES = 3;
-
-function City({ data, className, children }: { data: ReturnType<typeof buildCity>; className: string; children?: ReactNode }) {
-  return (
-    <div className={`vn-city ${className}`} aria-hidden>
-      <svg viewBox={`0 0 ${W * COPIES} ${H}`} className="vn-city-svg">
-        {Array.from({ length: COPIES }, (_, i) => (
-          <g key={i} transform={i ? `translate(${W * i} 0)` : undefined}>
-            <CityTile data={data} />
-          </g>
-        ))}
-      </svg>
-      {children &&
-        Array.from({ length: COPIES }, (_, i) => (
-          <div key={i} className="vn-city-tile" style={{ left: `${(i * 100) / COPIES}%`, width: `${100 / COPIES}%` }}>
-            {children}
-          </div>
-        ))}
-    </div>
-  );
-}
-
-function CityTile({ data }: { data: ReturnType<typeof buildCity> }) {
-  return (
-    <>
-      <g className="vn-city-body">
-        {data.blocks.map((b, i) => (
-          <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} />
-        ))}
-        {data.tops.map((b, i) => (
-          <rect key={`t${i}`} x={b.x} y={b.y} width={b.w} height={b.h} />
-        ))}
-      </g>
-      <g className="vn-wins">
-        {data.wins.map((w, i) => (
-          <rect
-            key={i}
-            x={w.x}
-            y={w.y}
-            width={w.w}
-            height={w.h}
-            fill={w.c}
-            opacity={0.85}
-          />
-        ))}
-      </g>
-    </>
-  );
+/* Cidade em faixa contínua: o PNG 3D (2000×750) se repete 3 vezes lado a lado
+   e a borda direita encaixa na esquerda. A faixa anda 1/3 da largura e volta
+   ao início: como os trechos são iguais, o salto não aparece. A imagem de dia
+   ou de noite é escolhida no CSS. */
+function City({ className }: { className: string }) {
+  return <div className={`vn-city ${className}`} aria-hidden />;
 }
 
 /* Rua em primeiro plano: calçada, grade e postes andando no ritmo da
@@ -397,15 +312,12 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
 
         {/* cidade distante */}
         <div className="vn-layer" style={layer(10)}>
-          <City data={far} className="vn-city-far" />
+          <City className="vn-city-far" />
         </div>
 
-        {/* cidade próxima + letreiros (os letreiros andam junto com os prédios) */}
+        {/* cidade próxima */}
         <div className="vn-layer" style={layer(18)}>
-          <City data={near} className="vn-city-near">
-            <div className="vn-sign vn-sign-v">{profile.name}</div>
-            <div className="vn-sign vn-sign-lab">AI LAB</div>
-          </City>
+          <City className="vn-city-near" />
         </div>
 
         {/* rua: grade, postes e calçada */}
