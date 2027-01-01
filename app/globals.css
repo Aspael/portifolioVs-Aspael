@@ -658,30 +658,6 @@ body::after {
   100% { opacity: 1; transform: none; }
 }
 
-/* ícone de ideia: lâmpada que acende e brilha */
-.hb-idea {
-  animation: hb-idea-glow 2.2s ease-in-out infinite;
-}
-.hb-idea .hb-rays {
-  transform-origin: 12px 10px;
-  animation: hb-rays 2.2s ease-in-out infinite;
-}
-.hb-idea .hb-bulb {
-  animation: hb-bulb 2.2s steps(1) infinite;
-}
-@keyframes hb-idea-glow {
-  0%, 100% { box-shadow: inset 0 0 8px rgb(255 230 0 / 0.25), 0 0 0 0 rgb(255 230 0 / 0); }
-  50% { box-shadow: inset 0 0 12px rgb(255 230 0 / 0.5), 0 0 14px 2px rgb(255 230 0 / 0.6); }
-}
-@keyframes hb-rays {
-  0%, 100% { opacity: 0.2; transform: scale(0.8); }
-  50% { opacity: 1; transform: scale(1.1); }
-}
-@keyframes hb-bulb {
-  0%, 100% { fill: transparent; }
-  20%, 80% { fill: rgb(255 230 0 / 0.35); }
-}
-
 /* ícones neon: moldura com cantos de HUD + brilho */
 .hb-neon {
   position: relative;

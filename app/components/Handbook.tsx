@@ -4,19 +4,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { caseCategories, getCases, profile, type CaseCategory } from "../data";
 import { useLang } from "./LanguageProvider";
 import { Art3D, type Art } from "./Art3D";
-import {
-  AgeIcon,
-  BanIcon,
-  BotIcon,
-  CapIcon,
-  ChartIcon,
-  CodeIcon,
-  CommsIcon,
-  ExternalIcon,
-  IdeaIcon,
-  PinIcon,
-  SparkIcon,
-} from "./ProfileIcons";
+import { ExternalIcon } from "./ProfileIcons";
 import { GithubIcon, LinkedinIcon, MailIcon } from "./SocialIcons";
 import { SkillBullets } from "./SkillBullets";
 
@@ -299,12 +287,10 @@ function ContactPanel() {
   return (
     <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[auto_1fr] lg:items-center">
       {/* sinal de transmissão */}
-      <div className="hb-item relative mx-auto grid size-36 place-items-center" style={idx(0)} aria-hidden>
+      <div className="hb-item relative mx-auto grid size-48 place-items-center" style={idx(0)} aria-hidden>
         <span className="hb-ping absolute inset-0 rounded-full border-2 border-pop" />
         <span className="hb-ping absolute inset-0 rounded-full border-2 border-pop [animation-delay:0.8s]" />
-        <span className="hb-neon grid size-20 place-items-center rounded-full text-pop">
-          <CommsIcon className="size-9" />
-        </span>
+        <Art3D name="dish" size={360} className="hb-float size-40" />
       </div>
 
       <div>
