@@ -353,12 +353,16 @@ body::after {
   animation-delay: calc(0.2s + var(--i, 0) * 90ms);
 }
 /* ---------- Habilidades: balas e tambor ---------- */
-/* Formato de bala: corpo reto e ponta afinada */
+/* Bala 3D: PNG em 3 fatias (culote | cápsula que estica | ponta) */
 .truth-bullet {
-  clip-path: polygon(0 0, 86% 0, 94% 18%, 100% 50%, 94% 82%, 86% 100%, 0 100%);
+  border: 0 solid transparent;
+  border-image: url("/3d/bullet.png") 0 360 0 110 fill / 0 93px 0 29px stretch;
+  text-shadow: 0 2px 0 var(--color-ink);
 }
 .truth-bullet.is-on {
-  filter: drop-shadow(0 0 10px var(--color-pop)) drop-shadow(0 0 2px var(--color-paper));
+  border-image-source: url("/3d/bullet-on.png");
+  text-shadow: none;
+  filter: drop-shadow(0 0 10px var(--color-pop));
   animation: bullet-load 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 @keyframes bullet-load {
@@ -369,6 +373,9 @@ body::after {
   transition: rotate 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 /* Ficha de competências */
+.comp-pip .anim-bar {
+  background-image: linear-gradient(rgb(255 255 255 / 0.45), transparent 45%, rgb(0 0 0 / 0.35));
+}
 .comp-pip {
   /* mesmo formato de bala da lista de habilidades */
   clip-path: polygon(0 0, 82% 0, 100% 50%, 82% 100%, 0 100%);
@@ -416,19 +423,120 @@ body::after {
 }
 
 /* ---------- Dev Handbook (aparelho do Perfil) ---------- */
+/* Corpo do tablet: PNG 3D em 9 fatias, então a moldura acompanha qualquer
+   tamanho de conteúdo sem deformar os cantos. --bz é a largura da moldura. */
 .hb-device {
-  transform: perspective(1600px) rotateX(2deg);
-  box-shadow:
-    inset 0 2px 0 rgb(255 255 255 / 0.1),
-    inset 0 -6px 0 rgb(0 0 0 / 0.6),
-    14px 14px 0 var(--color-pop);
+  --bz: 30px;
+  border: var(--bz) solid transparent;
+  border-image: url("/3d/frame.png") 112 / var(--bz) stretch;
+  border-radius: calc(var(--bz) * 0.8);
+  box-shadow: 8px 8px 0 var(--color-pop);
 }
-.hb-bezel {
-  background: linear-gradient(160deg, #26202b, #050407);
-  box-shadow:
-    inset 0 3px 8px rgb(0 0 0 / 0.9),
-    inset 0 -1px 0 rgb(255 255 255 / 0.08);
+@media (min-width: 640px) {
+  .hb-device {
+    --bz: 48px;
+    box-shadow: 14px 14px 0 var(--color-pop);
+  }
 }
+.hb-inner {
+  margin: calc(var(--bz) * -0.24);
+}
+.hb-top,
+.hb-buttons {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  align-items: center;
+  height: calc(var(--bz) * 0.68);
+}
+.hb-top {
+  top: calc(var(--bz) * -0.95);
+  gap: 6px;
+  padding-inline: 14px;
+}
+.hb-buttons {
+  bottom: calc(var(--bz) * -0.95);
+  justify-content: space-between;
+  padding-inline: 14px;
+}
+.hb-buttons img {
+  width: calc(var(--bz) * 0.58);
+  height: auto;
+}
+.hb-speaker {
+  width: 72px;
+  height: 6px;
+  border-radius: 99px;
+  background: rgb(0 0 0 / 0.55);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.18);
+}
+.hb-top .hb-speaker {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+}
+
+/* objetos 3D */
+.art3d {
+  user-select: none;
+  object-fit: contain;
+}
+.hb-float {
+  animation: vn-float 2.4s ease-in-out infinite alternate;
+}
+.hb-pop3d {
+  animation: skill-icon 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.hb-tab-art {
+  margin-block: -4px;
+  transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.hb-tab:hover .hb-tab-art,
+.hb-tab[aria-selected="true"] .hb-tab-art {
+  transform: scale(1.15) rotate(-6deg);
+}
+/* tecla de atalho com espessura: afunda ao apertar */
+.hb-key {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 6px 10px;
+  border-radius: 12px;
+  border: 2px solid var(--color-ink);
+  background: linear-gradient(#3a3046, #231b2c);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.16), 0 6px 0 var(--color-pop);
+  transition: translate 0.12s, box-shadow 0.12s;
+}
+.hb-key:hover,
+.hb-key:focus-visible {
+  color: var(--color-acid);
+}
+.hb-key:active {
+  translate: 0 5px;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.16), 0 1px 0 var(--color-pop);
+}
+/* bancada 3D do perfil */
+.hb-desk {
+  position: relative;
+  height: 190px;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 2px solid rgb(255 47 142 / 0.4);
+  background:
+    linear-gradient(to top, var(--color-pop) 0 30px, var(--color-ink) 30px 34px, transparent 34px),
+    radial-gradient(rgb(255 47 142 / 0.35) 1.3px, transparent 1.8px) 0 0 / 11px 11px,
+    #1b1223;
+}
+.hb-desk img {
+  position: absolute;
+  height: auto;
+}
+.hb-desk-robot { width: 138px; left: 8%; bottom: 16px; }
+.hb-desk-laptop { width: 138px; left: 50%; bottom: -4px; translate: -40% 0; }
+.hb-desk-chip { width: 76px; right: 7%; top: 14px; animation: vn-float 2.6s ease-in-out infinite alternate; }
+.hb-desk-spark { width: 46px; left: 50%; top: 12px; animation: vn-float 2s ease-in-out infinite alternate; }
+
 .hb-screen {
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 0.05),
@@ -441,9 +549,6 @@ body::after {
 }
 @keyframes hb-led {
   50% { opacity: 0.35; }
-}
-.hb-btn {
-  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.45), 0 2px 0 rgb(0 0 0 / 0.6);
 }
 
 /* grade da tela + brilho que segue o mouse */
@@ -531,18 +636,6 @@ body::after {
 .hb-tab:hover .hb-tab-label {
   animation: hb-glitch 0.3s steps(2) 2;
 }
-.hb-tab .hb-arrow {
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.hb-tab[aria-selected="true"] .hb-arrow,
-.hb-tab:hover .hb-arrow {
-  opacity: 1;
-  animation: hb-bob 0.6s steps(2) infinite;
-}
-.hb-tab:hover .hb-arrow {
-  color: var(--color-ink);
-}
 @keyframes hb-bob {
   50% { transform: translateX(3px); }
 }
@@ -570,30 +663,6 @@ body::after {
   0% { opacity: 0; transform: translateX(28px); background: var(--color-pop); }
   60% { opacity: 1; background: var(--color-pop); }
   100% { opacity: 1; transform: none; }
-}
-
-/* ícone de ideia: lâmpada que acende e brilha */
-.hb-idea {
-  animation: hb-idea-glow 2.2s ease-in-out infinite;
-}
-.hb-idea .hb-rays {
-  transform-origin: 12px 10px;
-  animation: hb-rays 2.2s ease-in-out infinite;
-}
-.hb-idea .hb-bulb {
-  animation: hb-bulb 2.2s steps(1) infinite;
-}
-@keyframes hb-idea-glow {
-  0%, 100% { box-shadow: inset 0 0 8px rgb(255 230 0 / 0.25), 0 0 0 0 rgb(255 230 0 / 0); }
-  50% { box-shadow: inset 0 0 12px rgb(255 230 0 / 0.5), 0 0 14px 2px rgb(255 230 0 / 0.6); }
-}
-@keyframes hb-rays {
-  0%, 100% { opacity: 0.2; transform: scale(0.8); }
-  50% { opacity: 1; transform: scale(1.1); }
-}
-@keyframes hb-bulb {
-  0%, 100% { fill: transparent; }
-  20%, 80% { fill: rgb(255 230 0 / 0.35); }
 }
 
 /* ícones neon: moldura com cantos de HUD + brilho */
@@ -738,28 +807,18 @@ body::after {
   50% { opacity: 0.1; transform: scale(0.6); }
 }
 
-/* lua com sombra em retícula */
+/* lua 3D */
 .vn-moon {
   position: absolute;
   top: 11%;
   right: 13%;
-  width: clamp(84px, 11vw, 170px);
+  width: clamp(92px, 12vw, 190px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle at 36% 34%, #fffaf0, var(--color-paper) 45%, #e6d4bd 80%);
+  background: url("/3d/moon.png") center / contain no-repeat;
   box-shadow:
     0 0 50px 6px rgb(255 240 220 / 0.25),
     0 0 150px 40px rgb(255 47 142 / 0.22);
-}
-.vn-moon::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background-image: radial-gradient(var(--color-ink) 1.4px, transparent 1.9px);
-  background-size: 8px 8px;
-  opacity: 0.35;
-  mask-image: linear-gradient(115deg, transparent 35%, #000 85%);
 }
 
 /* cidades: faixas contínuas andando para a esquerda (3 trechos iguais;
@@ -767,17 +826,9 @@ body::after {
 .vn-city {
   position: absolute;
   left: 0;
-  aspect-ratio: 8 / 1; /* 3 trechos de 1600×600 */
+  aspect-ratio: 8 / 1; /* 3 trechos de 2000×750 */
+  background-size: 33.3333% 100%;
   animation: vn-pan linear infinite;
-}
-.vn-city-svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.vn-city-tile {
-  position: absolute;
-  inset-block: 0;
 }
 @keyframes vn-pan {
   to { transform: translateX(-33.3333%); }
@@ -788,61 +839,15 @@ body::after {
   opacity: 0.9;
   animation-duration: 120s;
 }
-.vn-city-far .vn-city-body {
-  fill: #24112c;
-}
+.vn[data-time="night"] .vn-city-far { background-image: url("/3d/city-far-night.png"); }
+.vn[data-time="day"] .vn-city-far { background-image: url("/3d/city-far-day.png"); }
 .vn-city-near {
   height: 70%;
   bottom: 15%;
   animation-duration: 48s;
 }
-.vn-city-near .vn-city-body {
-  fill: #0e0912;
-}
-.vn-win-blink {
-  animation: vn-win 7s steps(1) infinite;
-}
-@keyframes vn-win {
-  0%, 60% { opacity: 0.85; }
-  61%, 85% { opacity: 0.08; }
-}
-
-/* letreiros neon */
-.vn-sign {
-  position: absolute;
-  font-family: var(--font-display);
-  color: var(--color-pop);
-  border: 3px solid currentColor;
-  background: rgb(11 11 15 / 0.85);
-  text-shadow: 0 0 8px currentColor, 0 0 22px currentColor;
-  box-shadow: 0 0 18px -2px currentColor, inset 0 0 14px -4px currentColor;
-}
-.vn-sign-v {
-  left: 74%;
-  bottom: 22%;
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  white-space: nowrap;
-  padding: 0.4em 0.25em;
-  line-height: 1;
-  font-size: clamp(12px, 1.5vw, 22px);
-  letter-spacing: 0.15em;
-  animation: vn-flicker 6s steps(1) infinite;
-}
-.vn-sign-lab {
-  left: 26%;
-  bottom: 60%;
-  padding: 0.1em 0.5em;
-  font-size: clamp(12px, 1.4vw, 20px);
-  letter-spacing: 0.2em;
-  color: var(--color-acid);
-  animation: vn-flicker 4.3s steps(1) 1.2s infinite;
-}
-@keyframes vn-flicker {
-  0%, 18%, 22%, 64%, 100% { opacity: 1; }
-  19%, 21%, 65% { opacity: 0.25; }
-  20% { opacity: 0.8; }
-}
+.vn[data-time="night"] .vn-city-near { background-image: url("/3d/city-near-night.png"); }
+.vn[data-time="day"] .vn-city-near { background-image: url("/3d/city-near-day.png"); }
 
 /* rua em primeiro plano: anda 1 trecho (--tile) por ciclo, no ritmo do passo */
 .vn-street {
@@ -860,90 +865,57 @@ body::after {
 @keyframes vn-walk {
   to { transform: translateX(calc(-1 * var(--tile))); }
 }
-/* calçada: lajes de 160px, borda de cima com luz neon */
+/* calçada 3D: o PNG (800×220) é um trecho exato da rua */
 .vn-walkway {
   position: absolute;
   inset-inline: 0;
   bottom: 0;
   height: 16%;
-  --edge: var(--color-pop);
-  --slab: #1d1124;
-  --slab-low: #0f0914;
-  --joint: #060509;
-  background:
-    linear-gradient(to bottom, var(--edge) 0 3px, rgb(0 0 0 / 0.45) 3px 12px, transparent 12px),
-    repeating-linear-gradient(90deg, var(--joint) 0 3px, transparent 3px 160px),
-    linear-gradient(to bottom, var(--slab), var(--slab-low));
-  box-shadow: 0 -10px 24px -10px var(--edge);
+  background: #1a1021 url("/3d/walk-night.png") 0 0 / 800px 220px repeat-x;
+  box-shadow: 0 -10px 24px -10px var(--color-pop);
 }
-/* grade no fundo da calçada (barras a cada 40px) */
+/* grade 3D no fundo da calçada */
 .vn-fence {
   position: absolute;
   inset-inline: 0;
-  bottom: 16%;
-  height: 11%;
-  background:
-    linear-gradient(var(--color-ink), var(--color-ink)) 0 0 / 100% 7px no-repeat,
-    linear-gradient(rgb(255 47 142 / 0.6), rgb(255 47 142 / 0.6)) 0 0 / 100% 2px no-repeat,
-    linear-gradient(var(--color-ink), var(--color-ink)) 0 55% / 100% 4px no-repeat,
-    repeating-linear-gradient(90deg, var(--color-ink) 0 6px, transparent 6px 40px);
+  bottom: calc(16% - 3px);
+  height: 104px;
+  background: url("/3d/fence.png") 0 100% / 800px 104px repeat-x;
 }
-/* postes com luminária e cone de luz (à noite) */
+/* objetos da rua: máquina de bebidas e vaso */
+.vn-prop {
+  position: absolute;
+  bottom: calc(16% - 14px);
+  background: center bottom / contain no-repeat;
+}
+.vn-vending { width: 130px; aspect-ratio: 240 / 406; background-image: url("/3d/vending.png"); }
+.vn-plant { width: 62px; aspect-ratio: 160 / 213; background-image: url("/3d/plant.png"); }
+/* postes 3D com cone de luz (à noite) */
 .vn-lamp {
   position: absolute;
-  bottom: 14%;
-  width: 9px;
+  bottom: calc(16% - 16px);
   height: 74%;
-  margin-left: -4px;
-  background: linear-gradient(90deg, #2a2030, var(--color-ink) 60%);
-}
-.vn-lamp::before {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: -7px;
-  width: 23px;
-  height: 22px;
-  background: var(--color-ink);
-  clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%);
-}
-.vn-lamp-head {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 60px;
-  height: 7px;
-  background: var(--color-ink);
-  border-radius: 4px 0 0 4px;
-}
-.vn-lamp-head::after {
-  content: "";
-  position: absolute;
-  left: -2px;
-  top: 4px;
-  width: 30px;
-  height: 11px;
-  background: var(--color-ink);
-  border-bottom: 4px solid var(--color-acid);
-  border-radius: 6px 6px 2px 2px;
-  box-shadow: 0 6px 16px 2px rgb(255 230 120 / 0.55);
+  aspect-ratio: 150 / 470;
+  background: url("/3d/lamp.png") center bottom / contain no-repeat;
 }
 .vn-lamp-glow {
   position: absolute;
-  top: 18px;
-  left: -176px;
-  width: 260px;
-  height: calc(100% - 6px);
-  background: radial-gradient(ellipse 50% 90% at 50% 0, rgb(255 236 160 / 0.3), transparent 75%);
-  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+  top: 12%;
+  left: 21%;
+  width: 130%;
+  height: 86%;
+  translate: -50% 0;
+  background: radial-gradient(ellipse 50% 90% at 50% 0, rgb(255 236 160 / 0.32), transparent 75%);
+  clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%);
   pointer-events: none;
 }
 
 /* partículas de dados subindo */
 .vn-bit {
   position: absolute;
-  bottom: -20px;
+  bottom: -50px;
   opacity: 0;
+  background: center / contain no-repeat;
   animation: vn-rise linear infinite;
 }
 @keyframes vn-rise {
@@ -1011,17 +983,8 @@ body::after {
   position: absolute;
   top: 2%;
   left: 74%;
-  display: grid;
-  place-items: center;
-  width: 54px;
-  height: 54px;
-  font-family: var(--font-display);
-  font-size: 34px;
-  color: var(--color-ink);
-  background: var(--color-acid);
-  border: 3px solid var(--color-ink);
-  border-radius: 50%;
-  box-shadow: 4px 4px 0 var(--color-blood);
+  width: 88px;
+  height: 88px;
   animation: vn-emote 2.4s cubic-bezier(0.2, 1.6, 0.4, 1) 0.15s both;
 }
 @keyframes vn-emote {
@@ -1121,6 +1084,7 @@ body::after {
 /* hologramas em volta do personagem */
 .vn-holo {
   position: absolute;
+  width: max-content;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1130,19 +1094,20 @@ body::after {
   letter-spacing: 0.12em;
   color: var(--color-glitch);
   border: 2px solid currentColor;
-  background: rgb(25 230 255 / 0.1);
-  box-shadow: 0 0 16px -4px currentColor, inset 0 0 12px -6px currentColor;
+  border-radius: 8px;
+  background: rgb(8 26 34 / 0.82);
+  box-shadow: 0 4px 0 #0b7f8e, 0 0 16px -2px currentColor, inset 0 0 12px -6px currentColor;
   white-space: nowrap;
 }
-.vn-holo-0 { top: 12%; left: 82%; }
-.vn-holo-1 { top: 34%; left: 96%; }
-.vn-holo-2 { top: 56%; left: 84%; }
+.vn-holo-0 { top: 2%; left: 92%; }
+.vn-holo-1 { top: 18%; left: 106%; }
+.vn-holo-2 { top: 34%; left: 98%; }
 .vn-holo-icon {
-  width: 22px;
-  height: 22px;
-  background: currentColor;
-  -webkit-mask: var(--src) center / contain no-repeat;
-  mask: var(--src) center / contain no-repeat;
+  width: 60px;
+  height: 60px;
+  flex: none;
+  max-width: none;
+  margin: -16px 0 -16px -26px;
 }
 .vn-beat-holo[data-show="true"] .vn-holo {
   animation:
@@ -1217,9 +1182,14 @@ body::after {
 }
 
 /* cartões das seções */
+.vn-card-art {
+  width: 62px;
+  height: 62px;
+  margin: -14px 0;
+}
 .vn-cards {
   display: grid;
-  gap: 10px;
+  gap: 22px;
 }
 .vn-card {
   display: flex;
@@ -1232,8 +1202,10 @@ body::after {
   text-transform: uppercase;
   color: var(--color-ink);
   background: var(--color-paper);
-  box-shadow: 5px 5px 0 var(--color-blood);
-  clip-path: polygon(0 0, 100% 0, 97% 100%, 0 100%);
+  border: 3px solid var(--color-ink);
+  border-radius: 10px;
+  /* espessura da ficha */
+  box-shadow: inset 0 -5px 0 rgb(0 0 0 / 0.12), 0 6px 0 var(--color-blood), 0 9px 0 var(--color-ink);
   transition: transform 0.15s, background 0.15s;
 }
 .vn-card:hover,
@@ -1336,17 +1308,17 @@ body::after {
     height: 58%;
     translate: -50% 0;
   }
-  .vn-holo-0 { top: 6%; left: -18%; }
-  .vn-holo-1 { top: 20%; left: 78%; }
-  .vn-holo-2 { top: 36%; left: -24%; }
+  .vn-holo-0 { top: -8%; left: -2%; }
+  .vn-holo-1 { top: 2%; left: 62%; }
+  .vn-holo-2 { top: 30%; left: -4%; }
+  .vn-vending { width: 104px; }
   .vn-stage {
-    top: 13%;
+    top: max(13%, 7.75rem);
     right: auto;
     left: 50%;
     width: min(88vw, 420px);
     translate: -50% 0;
   }
-  .vn-sign-lab { display: none; }
   /* no celular a etiqueta do tablet não cabe ao lado: vai para baixo dele */
   .vn-tablet-tag { top: calc(100% + 8px); left: 50%; translate: -50% 0; }
   /* no celular o personagem fica embaixo do palco: a seta aponta para baixo */
@@ -1372,22 +1344,20 @@ body::after {
     linear-gradient(to bottom, #5fc2ff 0%, #9fdcff 42%, #d9f1ff 66%, #ffd3e8 86%, #ffb0d2 100%);
 }
 
-/* sol com raios girando */
+/* sol 3D com raios girando */
 .vn-sun {
   position: absolute;
-  top: 9%;
+  top: 12%;
   right: 13%;
-  width: clamp(100px, 12vw, 180px);
+  width: clamp(92px, 11vw, 170px);
   aspect-ratio: 1;
 }
 .vn-sun-core {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: radial-gradient(circle at 38% 36%, #fffdf0, #fff3a0 40%, var(--color-acid) 70%, #ffb800 100%);
-  box-shadow:
-    0 0 40px 10px rgb(255 240 150 / 0.7),
-    0 0 140px 50px rgb(255 214 90 / 0.45);
+  background: url("/3d/sun.png") center / contain no-repeat;
+  box-shadow: 0 0 140px 50px rgb(255 214 90 / 0.45);
   animation: vn-sun-pulse 4s ease-in-out infinite;
 }
 @keyframes vn-sun-pulse {
@@ -1395,27 +1365,21 @@ body::after {
 }
 .vn-sun-rays {
   position: absolute;
-  inset: -70%;
-  border-radius: 50%;
-  background: repeating-conic-gradient(rgb(255 246 190 / 0.55) 0deg 8deg, transparent 8deg 22deg);
-  mask-image: radial-gradient(circle, #000 25%, transparent 68%);
+  inset: -36%;
+  background: url("/3d/rays.png") center / contain no-repeat;
   animation: spin 60s linear infinite;
 }
 
-/* nuvens atravessando o céu */
+/* nuvens 3D atravessando o céu */
 .vn-cloud {
   position: absolute;
-  left: -280px;
-  fill: #fff;
-  opacity: 0.95;
+  left: -320px;
+  aspect-ratio: 440 / 259;
+  background: url("/3d/cloud.png") center / contain no-repeat;
   animation: vn-cloud linear infinite;
 }
-.vn-cloud-base {
-  fill: #cfe6fb;
-  transform: translateY(6px);
-}
 @keyframes vn-cloud {
-  to { transform: translateX(calc(100vw + 600px)); }
+  to { transform: translateX(calc(100vw + 640px)); }
 }
 
 /* pássaros: voam em bando batendo as asas */
@@ -1458,46 +1422,16 @@ body::after {
   100% { transform: translateX(450%); }
 }
 
-/* cidade de dia: tons claros, janelas refletindo o céu */
-.vn[data-time="day"] .vn-city-far .vn-city-body { fill: #a9bfe8; }
-.vn[data-time="day"] .vn-city-near .vn-city-body { fill: #5d6c98; }
-.vn[data-time="day"] .vn-city-far .vn-wins { display: none; }
+/* rua de dia */
 .vn[data-time="day"] .vn-walkway {
-  --edge: #fff;
-  --slab: #b8a8c6;
-  --slab-low: #8e7da0;
-  --joint: rgb(60 40 80 / 0.4);
+  background-color: #b8a8c6;
+  background-image: url("/3d/walk-day.png");
   box-shadow: none;
-}
-.vn[data-time="day"] .vn-fence {
-  background:
-    linear-gradient(#3a2d4a, #3a2d4a) 0 0 / 100% 7px no-repeat,
-    linear-gradient(#3a2d4a, #3a2d4a) 0 55% / 100% 4px no-repeat,
-    repeating-linear-gradient(90deg, #3a2d4a 0 6px, transparent 6px 40px);
-}
-.vn[data-time="day"] .vn-lamp-head::after {
-  border-bottom-color: #f6f1e7;
-  box-shadow: none;
-}
-.vn[data-time="day"] .vn-wins rect {
-  fill: #e6f5ff;
-  opacity: 0.55;
-  animation: none;
-}
-
-/* letreiros de dia: apagados, estilo placa */
-.vn[data-time="day"] .vn-sign {
-  background: rgb(255 255 255 / 0.92);
-  text-shadow: none;
-  box-shadow: 4px 4px 0 var(--color-ink);
-  animation: none;
 }
 
 /* contorno do personagem: rosa/ciano à noite, luz quente de dia */
 .vn[data-time="day"] .vn-sprite { filter: url(#vn-sprite-hd) drop-shadow(-4px -2px 0 #fff4c8) drop-shadow(3px -1px 0 rgb(255 158 203 / 0.45)); }
 
-/* hologramas legíveis sobre o céu claro */
-.vn[data-time="day"] .vn-holo { background: rgb(11 11 15 / 0.78); }
 
 
 /* vinheta mais leve de dia */
@@ -1507,21 +1441,56 @@ body::after {
     radial-gradient(ellipse at 50% 55%, transparent 62%, rgb(40 20 60 / 0.3));
 }
 
-/* ícones grandes da placa */
+/* sol e lua 3D da placa */
 .vn-icon {
-  width: 42px;
-  height: 42px;
-  margin: -10px 0;
-  overflow: visible;
+  position: relative;
+  width: 38px;
+  height: 38px;
+  margin: -8px 0;
 }
-.vn-icon-sun { fill: var(--color-acid); filter: drop-shadow(0 0 6px rgb(255 230 0 / 0.7)); }
 .vn-icon-rays {
-  transform-origin: 24px 24px;
+  position: absolute;
+  inset: 0;
   animation: spin 12s linear infinite;
 }
-.vn-icon-moon { fill: var(--color-paper); filter: drop-shadow(0 0 6px rgb(246 241 231 / 0.6)); }
-.vn-icon-star {
-  fill: var(--color-acid);
-  animation: vn-twinkle 1.6s ease-in-out infinite;
+.vn-icon-core {
+  position: absolute;
+  inset: 24%;
+  width: 52%;
+  height: 52%;
 }
 
+/* sombra sólida da caixa de diálogo (o recorte da caixa cortava a box-shadow) */
+.dlg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  translate: 9px 10px;
+  background: var(--color-blood);
+  clip-path: polygon(2% 0, 100% 0, 98% 100%, 0 100%);
+}
+
+/* ---------- Cenário 3D em tempo real ---------- */
+.vn-gl {
+  position: absolute;
+  inset: 0;
+}
+.vn-gl-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.vn-gl-canvas[data-on="true"] {
+  opacity: 1;
+}
+/* a lente do 3D já faz a vinheta; aqui fica só um reforço embaixo */
+.vn[data-gl="true"] .vn-vignette {
+  background: linear-gradient(to bottom, transparent 82%, rgb(5 2 10 / 0.45));
+}
+/* com o 3D no ar, o personagem é desenhado dentro da cena */
+.vn[data-gl="true"] .vn-sprite {
+  visibility: hidden;
+}

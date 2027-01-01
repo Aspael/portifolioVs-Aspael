@@ -7,7 +7,7 @@ import { DialogueBox, type DialogueState } from "./components/DialogueBox";
 import { VNScene } from "./components/VNScene";
 import { LangToggle, useLang } from "./components/LanguageProvider";
 
-function Hero({ onOpenHandbook }: { onOpenHandbook: (tab?: Tab) => void }) {
+function Hero({ covered, onOpenHandbook }: { covered: boolean; onOpenHandbook: (tab?: Tab) => void }) {
   const { t, lang } = useLang();
   // Fala atual da caixa: a cena reage a ela (hologramas, cartões, pulinho do personagem...)
   const [dialogue, setDialogue] = useState<DialogueState>({ index: 0, typing: true });
@@ -15,7 +15,7 @@ function Hero({ onOpenHandbook }: { onOpenHandbook: (tab?: Tab) => void }) {
   return (
     <section id="topo" className="relative isolate flex min-h-svh flex-col justify-between overflow-hidden px-6 pt-24 pb-10 sm:px-12">
       {/* cenário de visual novel (o tablet do personagem abre o Handbook) */}
-      <VNScene beat={dialogue.index} talking={dialogue.typing} onOpenHandbook={onOpenHandbook} />
+      <VNScene beat={dialogue.index} talking={dialogue.typing} covered={covered} onOpenHandbook={onOpenHandbook} />
 
       {/* Título só para leitores de tela e buscadores (a página precisa de um h1) */}
       <h1 className="sr-only">
@@ -46,7 +46,7 @@ export default function Home() {
     <>
       <LangToggle />
       <main>
-        <Hero onOpenHandbook={openHandbook} />
+        <Hero covered={handbook !== null} onOpenHandbook={openHandbook} />
       </main>
 
       {handbook && <HandbookModal tab={handbook} onClose={closeHandbook} />}

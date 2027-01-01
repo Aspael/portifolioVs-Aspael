@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLang } from "./LanguageProvider";
-import { profile, type Lang } from "../data";
+import type { Lang } from "../data";
 import type { Tab } from "./Handbook";
+import { Art3D, type Art } from "./Art3D";
+import { City3D } from "./City3D";
 
 /* ============================================================
    Cena de visual novel da seção inicial.
@@ -11,7 +13,11 @@ import type { Tab } from "./Handbook";
    Camadas (de trás para frente), cada uma com sua profundidade
    para o parallax do mouse:
      céu (estrelas / nuvens e pássaros) → lua ou sol → cidade distante
-     → cidade próxima + letreiros → rua → partículas → personagem → efeitos
+     → cidade próxima → rua → partículas → personagem → efeitos
+
+   O cenário é 3D em tempo real (City3D + pasta city/). As camadas em PNG
+   abaixo aparecem até ele carregar e ficam como reserva nos aparelhos sem
+   WebGL.
 
    O personagem caminha sem sair do lugar; quem anda é o cenário: cidades
    e rua deslizam para a esquerda, cada uma numa velocidade (as de trás mais
@@ -37,46 +43,8 @@ function seeded(seed: number) {
   };
 }
 
-const W = 1600;
-const H = 600;
 const NIGHT_FROM = 18; // 18:00
 const DAY_FROM = 6; // 06:00
-
-type Rect = { x: number; y: number; w: number; h: number };
-type Win = Rect & { c: string; blink?: number };
-
-function buildCity(seed: number, minH: number, maxH: number, minW: number, maxW: number, litChance: number) {
-  const r = seeded(seed);
-  const blocks: Rect[] = [];
-  const tops: Rect[] = []; // antenas e caixas d'água nos telhados
-  const wins: Win[] = [];
-  // De 0 a W, sem passar da borda: a faixa se repete lado a lado sem emenda
-  let x = 0;
-  while (x < W - 12) {
-    const w = Math.min(Math.round(minW + r() * (maxW - minW)), W - x);
-    const h = Math.round(minH + r() * (maxH - minH));
-    const y = H - h;
-    blocks.push({ x, y, w, h });
-    const roof = r();
-    if (roof < 0.25) tops.push({ x: x + Math.round(w * 0.6), y: y - 46, w: 3, h: 46 });
-    else if (roof < 0.4) tops.push({ x: x + 10, y: y - 14, w: Math.round(w * 0.35), h: 14 });
-
-    // janelas acesas (só as acesas são desenhadas)
-    for (let wy = y + 14; wy < H - 12; wy += 18) {
-      for (let wx = x + 8; wx < x + w - 10; wx += 14) {
-        if (r() > litChance) continue;
-        const k = r();
-        const c = k < 0.5 ? "var(--color-acid)" : k < 0.8 ? "var(--color-pop)" : "var(--color-paper)";
-        wins.push({ x: wx, y: wy, w: 6, h: 9, c, blink: r() < 0.07 ? Math.round(r() * 80) / 10 : undefined });
-      }
-    }
-    x += w + Math.round(r() * 8);
-  }
-  return { blocks, tops, wins };
-}
-
-const far = buildCity(7, 120, 300, 40, 110, 0.05);
-const near = buildCity(21, 170, 380, 70, 150, 0.2);
 
 // Estrelas: x %, y %, tamanho, pisca?
 const stars = (() => {
@@ -111,91 +79,47 @@ const birds = [
 // Partículas de "dados" subindo
 const bits = (() => {
   const r = seeded(5);
-  const colors = ["var(--color-pop)", "var(--color-acid)", "var(--color-paper)", "var(--color-glitch)"];
-  return Array.from({ length: 18 }, (_, i) => ({
+  const shapes = ["cube", "bolt", "token"];
+  return Array.from({ length: 14 }, (_, i) => ({
     x: Math.round(r() * 1000) / 10,
-    size: 3 + Math.round(r() * 5),
+    size: 14 + Math.round(r() * 12),
     dur: 9 + Math.round(r() * 90) / 10,
     delay: -Math.round(r() * 180) / 10,
     drift: Math.round((r() - 0.5) * 160),
-    c: colors[i % colors.length],
+    art: `url(/3d/${shapes[i % shapes.length]}.png)`,
     front: r() < 0.3,
   }));
 })();
 
 const layer = (depth: number) => ({ "--d": depth }) as CSSProperties;
 
-/* Cidade em faixa contínua: o mesmo trecho (W×H) desenhado 3 vezes lado a
-   lado (cópias de verdade, não <use>: assim as cores de dia/noite do CSS
-   valem para todas). A faixa
-   anda 1/3 da largura e volta ao início: como os trechos são iguais, o
-   salto não aparece. `children` (letreiros) se repete em cada trecho. */
-const COPIES = 3;
-
-function City({ data, className, children }: { data: ReturnType<typeof buildCity>; className: string; children?: ReactNode }) {
-  return (
-    <div className={`vn-city ${className}`} aria-hidden>
-      <svg viewBox={`0 0 ${W * COPIES} ${H}`} className="vn-city-svg">
-        {Array.from({ length: COPIES }, (_, i) => (
-          <g key={i} transform={i ? `translate(${W * i} 0)` : undefined}>
-            <CityTile data={data} />
-          </g>
-        ))}
-      </svg>
-      {children &&
-        Array.from({ length: COPIES }, (_, i) => (
-          <div key={i} className="vn-city-tile" style={{ left: `${(i * 100) / COPIES}%`, width: `${100 / COPIES}%` }}>
-            {children}
-          </div>
-        ))}
-    </div>
-  );
-}
-
-function CityTile({ data }: { data: ReturnType<typeof buildCity> }) {
-  return (
-    <>
-      <g className="vn-city-body">
-        {data.blocks.map((b, i) => (
-          <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} />
-        ))}
-        {data.tops.map((b, i) => (
-          <rect key={`t${i}`} x={b.x} y={b.y} width={b.w} height={b.h} />
-        ))}
-      </g>
-      <g className="vn-wins">
-        {data.wins.map((w, i) => (
-          <rect
-            key={i}
-            x={w.x}
-            y={w.y}
-            width={w.w}
-            height={w.h}
-            fill={w.c}
-            opacity={0.85}
-          />
-        ))}
-      </g>
-    </>
-  );
+/* Cidade em faixa contínua: o PNG 3D (2000×750) se repete 3 vezes lado a lado
+   e a borda direita encaixa na esquerda. A faixa anda 1/3 da largura e volta
+   ao início: como os trechos são iguais, o salto não aparece. A imagem de dia
+   ou de noite é escolhida no CSS. */
+function City({ className }: { className: string }) {
+  return <div className={`vn-city ${className}`} aria-hidden />;
 }
 
 /* Rua em primeiro plano: calçada, grade e postes andando no ritmo da
    caminhada. A faixa tem a largura da tela + 1 trecho (STREET_TILE) e
    anda exatamente 1 trecho por ciclo, então o laço não aparece. */
-const STREET_TILE = 800; // px; divisível pelas lajes (160) e pela grade (40)
-const lamps = Array.from({ length: 5 }, (_, i) => i * STREET_TILE + 560);
+const STREET_TILE = 800; // px; largura dos PNGs da calçada e da grade
+const tiles = Array.from({ length: 5 }, (_, i) => i * STREET_TILE);
 
 function Street() {
   return (
     <div className="vn-street" style={{ "--tile": `${STREET_TILE}px` } as CSSProperties}>
       <div className="vn-street-move">
         <div className="vn-fence" />
-        {lamps.map((x) => (
-          <div key={x} className="vn-lamp" style={{ left: x }}>
-            <span className="vn-lamp-head" />
-            <span className="vn-lamp-glow vn-night-only" />
-          </div>
+        {tiles.map((x) => (
+          <Fragment key={x}>
+            <div className="vn-prop vn-vending" style={{ left: x + 90 }} />
+            <div className="vn-prop vn-plant" style={{ left: x + 330 }} />
+            <div className="vn-lamp" style={{ left: x + 560 }}>
+              <span className="vn-lamp-glow vn-night-only" />
+            </div>
+          </Fragment>
         ))}
         <div className="vn-walkway" />
       </div>
@@ -204,8 +128,11 @@ function Street() {
 }
 
 /* ---------------- Personagem ----------------
-   Folha de sprites (public/assets/personagem.webp): 4 quadros da caminhada
-   (771×1266 cada, empilhados na vertical, fundo transparente).
+   Folha de sprites (public/assets/personagem-3d.webp): 4 quadros da caminhada
+   (512×840 cada, empilhados na vertical, fundo transparente), já com relevo,
+   oclusão e luz de contorno aplicados sobre o desenho original
+   (personagem.webp). Com o 3D ligado, esta imagem só marca o lugar: quem
+   aparece é o personagem dentro da cena (city/engine.ts).
    A janela mostra um quadro só; a folha sobe um quadro por vez no ritmo do vídeo
    (0,18 s por quadro).
 
@@ -251,31 +178,25 @@ function Character() {
     <div className="vn-sprite h-full w-full">
       <SpriteRetouch />
       {/* eslint-disable-next-line @next/next/no-img-element -- folha de sprites: o next/image não deve recortar/otimizar */}
-      <img src="/assets/personagem.webp" alt="" width={771} height={5064} className="vn-sprite-sheet" draggable={false} decoding="async" />
+      <img src="/assets/personagem-3d.webp" alt="" width={512} height={3360} className="vn-sprite-sheet" draggable={false} decoding="async" />
     </div>
   );
 }
 
-/* ---------------- Ícones grandes de sol e lua (placa) ---------------- */
+/* ---------------- Sol e lua 3D da placa ---------------- */
 function SunIcon() {
   return (
-    <svg viewBox="0 0 48 48" className="vn-icon vn-icon-sun" aria-hidden>
-      <g className="vn-icon-rays">
-        {Array.from({ length: 8 }, (_, i) => (
-          <rect key={i} x="22" y="1" width="4" height="9" rx="2" transform={`rotate(${i * 45} 24 24)`} />
-        ))}
-      </g>
-      <circle cx="24" cy="24" r="10" />
-    </svg>
+    <span className="vn-icon">
+      <Art3D name="rays" size={96} className="vn-icon-rays" />
+      <Art3D name="sun" size={48} className="vn-icon-core" />
+    </span>
   );
 }
 function MoonIcon() {
   return (
-    <svg viewBox="0 0 48 48" className="vn-icon vn-icon-moon" aria-hidden>
-      <path d="M31 6 A18 18 0 1 0 42 33 A14 14 0 1 1 31 6 Z" />
-      <circle cx="40" cy="10" r="1.8" className="vn-icon-star" />
-      <circle cx="44" cy="20" r="1.2" className="vn-icon-star" style={{ animationDelay: "0.8s" }} />
-    </svg>
+    <span className="vn-icon">
+      <Art3D name="moon" size={80} className="h-full w-full" />
+    </span>
   );
 }
 
@@ -307,14 +228,16 @@ function useManausClock(lang: Lang) {
   return { time: clockFormat[lang].format(now), night };
 }
 
-const emotes: Record<number, string> = { 0: "!", 3: "?", 4: "♪" };
-const holoIcons = ["llms", "agents", "rag"];
+const emotes: Record<number, Art> = { 0: "emote-0", 3: "emote-1", 4: "emote-2" };
+const holoIcons: Art[] = ["chip", "robot", "db"];
 
-export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talking: boolean; onOpenHandbook: (tab?: Tab) => void }) {
+export function VNScene({ beat, talking, covered, onOpenHandbook }: { beat: number; talking: boolean; /** tablet aberto por cima da cena */ covered: boolean; onOpenHandbook: (tab?: Tab) => void }) {
   const { t, lang } = useLang();
   const root = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
   const { time, night } = useManausClock(lang);
+  // Cenário 3D no ar? (false = mostra as camadas em PNG)
+  const [gl, setGl] = useState(false);
   // Até o relógio rodar no navegador, fica a noite (a intro cobre essa troca)
   const period = night === false ? "day" : "night";
 
@@ -352,15 +275,18 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
     };
   }, [paused]);
 
-  const cards: { label: string; tab: Tab }[] = [
-    { label: t.ui.profileTitle, tab: "profile" },
-    { label: t.ui.skillsTitle, tab: "skills" },
-    { label: t.ui.casesTitle, tab: "cases" },
+  const cards: { label: string; tab: Tab; art: Art }[] = [
+    { label: t.ui.profileTitle, tab: "profile", art: "badge" },
+    { label: t.ui.skillsTitle, tab: "skills", art: "drum" },
+    { label: t.ui.casesTitle, tab: "cases", art: "folder" },
   ];
 
   return (
-    <div ref={root} className="vn absolute inset-0 -z-10 overflow-hidden" data-beat={beat} data-paused={paused} data-time={period}>
+    <div ref={root} className="vn absolute inset-0 -z-10 overflow-hidden" data-beat={beat} data-paused={paused || covered} data-time={period} data-gl={gl}>
+      {night !== null && <City3D night={night} paused={paused || covered} onStatus={setGl} />}
       <div className="vn-cam absolute inset-0">
+        {!gl && (
+          <>
         {/* céu: estrelas (noite) e nuvens + pássaros (dia) */}
         <div className="vn-layer vn-sky" style={layer(3)}>
           <div className="vn-night-only">
@@ -385,19 +311,11 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
 
         <div className="vn-layer vn-day-only" style={layer(8)}>
           {clouds.map((c, i) => (
-            <svg
+            <div
               key={i}
-              viewBox="0 0 120 52"
               className="vn-cloud"
               style={{ top: `${c.y}%`, width: `${Math.round(c.s * 220)}px`, animationDuration: `${c.dur}s`, animationDelay: `${c.delay}s` }}
-              aria-hidden
-            >
-              <rect x="14" y="30" width="92" height="20" rx="10" className="vn-cloud-base" />
-              <circle cx="36" cy="32" r="17" />
-              <circle cx="60" cy="22" r="21" />
-              <circle cx="86" cy="31" r="16" />
-              <rect x="14" y="30" width="92" height="20" rx="10" />
-            </svg>
+            />
           ))}
           {birds.map((b, i) => (
             <span key={i} className="vn-bird" style={{ top: `${b.y}%`, animationDuration: `${b.dur}s`, animationDelay: `${b.delay}s`, scale: b.s } as CSSProperties}>
@@ -410,15 +328,12 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
 
         {/* cidade distante */}
         <div className="vn-layer" style={layer(10)}>
-          <City data={far} className="vn-city-far" />
+          <City className="vn-city-far" />
         </div>
 
-        {/* cidade próxima + letreiros (os letreiros andam junto com os prédios) */}
+        {/* cidade próxima */}
         <div className="vn-layer" style={layer(18)}>
-          <City data={near} className="vn-city-near">
-            <div className="vn-sign vn-sign-v">{profile.name}</div>
-            <div className="vn-sign vn-sign-lab">AI LAB</div>
-          </City>
+          <City className="vn-city-near" />
         </div>
 
         {/* rua: grade, postes e calçada */}
@@ -434,10 +349,13 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
               <span
                 key={i}
                 className="vn-bit"
-                style={{ left: `${b.x}%`, width: b.size, height: b.size, background: b.c, animationDuration: `${b.dur}s`, animationDelay: `${b.delay}s`, "--drift": `${b.drift}px` } as CSSProperties}
+                style={{ left: `${b.x}%`, width: b.size, height: b.size, backgroundImage: b.art, animationDuration: `${b.dur}s`, animationDelay: `${b.delay}s`, "--drift": `${b.drift}px` } as CSSProperties}
               />
             ))}
         </div>
+
+          </>
+        )}
 
         {/* personagem (sprite) + hologramas em volta */}
         <div className="vn-layer" style={layer(42)}>
@@ -458,14 +376,14 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
             {/* balão de emoção acima da cabeça */}
             {emotes[beat] && (
               <span key={`e${beat}`} className="vn-emote">
-                {emotes[beat]}
+                <Art3D name={emotes[beat]} size={160} className="h-full w-full" />
               </span>
             )}
             {/* fala 2: hologramas LLMs / Agentes / RAG */}
             <div className="vn-beat vn-beat-holo" data-show={beat === 1}>
               {t.ui.vnHolo.map((label, i) => (
                 <span key={label} className={`vn-holo vn-holo-${i}`} style={{ "--i": i } as CSSProperties}>
-                  <span className="vn-holo-icon" style={{ "--src": `url(/skills/${holoIcons[i]}.svg)` } as CSSProperties} />
+                  <Art3D name={holoIcons[i]} size={128} className="vn-holo-icon" />
                   {label}
                 </span>
               ))}
@@ -473,7 +391,8 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
           </div>
         </div>
 
-        {/* partículas da frente */}
+        {/* partículas da frente (no 3D elas são objetos da cena) */}
+        {!gl && (
         <div className="vn-layer" style={layer(60)}>
           {bits
             .filter((b) => b.front)
@@ -481,13 +400,14 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
               <span
                 key={i}
                 className="vn-bit vn-bit-front"
-                style={{ left: `${b.x}%`, width: b.size * 1.8, height: b.size * 1.8, background: b.c, animationDuration: `${b.dur * 0.7}s`, animationDelay: `${b.delay}s`, "--drift": `${b.drift}px` } as CSSProperties}
+                style={{ left: `${b.x}%`, width: b.size * 1.8, height: b.size * 1.8, backgroundImage: b.art, animationDuration: `${b.dur * 0.7}s`, animationDelay: `${b.delay}s`, "--drift": `${b.drift}px` } as CSSProperties}
               />
-            ))}
+              ))}
         </div>
+        )}
 
         {/* raio de sol varrendo a cena (dia) */}
-        <div className="vn-sunbeam vn-day-only" />
+        {!gl && <div className="vn-sunbeam vn-day-only" />}
 
         {/* vinheta e faixas de cinema */}
         <div className="vn-vignette" />
@@ -533,6 +453,7 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
               tabIndex={beat === 3 ? 0 : -1}
             >
               <span className="font-text text-xs font-bold text-pop">{String(i + 1).padStart(2, "0")}</span>
+              <Art3D name={c.art} size={128} className="vn-card-art" />
               {c.label}
               <span className="ml-auto text-pop">▶</span>
             </button>
