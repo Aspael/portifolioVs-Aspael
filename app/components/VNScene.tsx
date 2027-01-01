@@ -74,14 +74,14 @@ const birds = [
 // Partículas de "dados" subindo
 const bits = (() => {
   const r = seeded(5);
-  const colors = ["var(--color-pop)", "var(--color-acid)", "var(--color-paper)", "var(--color-glitch)"];
-  return Array.from({ length: 18 }, (_, i) => ({
+  const shapes = ["cube", "bolt", "token"];
+  return Array.from({ length: 14 }, (_, i) => ({
     x: Math.round(r() * 1000) / 10,
-    size: 3 + Math.round(r() * 5),
+    size: 14 + Math.round(r() * 12),
     dur: 9 + Math.round(r() * 90) / 10,
     delay: -Math.round(r() * 180) / 10,
     drift: Math.round((r() - 0.5) * 160),
-    c: colors[i % colors.length],
+    art: `url(/3d/${shapes[i % shapes.length]}.png)`,
     front: r() < 0.3,
   }));
 })();
@@ -220,8 +220,8 @@ function useManausClock(lang: Lang) {
   return { time: clockFormat[lang].format(now), night };
 }
 
-const emotes: Record<number, string> = { 0: "!", 3: "?", 4: "♪" };
-const holoIcons = ["llms", "agents", "rag"];
+const emotes: Record<number, Art> = { 0: "emote-0", 3: "emote-1", 4: "emote-2" };
+const holoIcons: Art[] = ["chip", "robot", "db"];
 
 export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talking: boolean; onOpenHandbook: (tab?: Tab) => void }) {
   const { t, lang } = useLang();
@@ -265,10 +265,10 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
     };
   }, [paused]);
 
-  const cards: { label: string; tab: Tab }[] = [
-    { label: t.ui.profileTitle, tab: "profile" },
-    { label: t.ui.skillsTitle, tab: "skills" },
-    { label: t.ui.casesTitle, tab: "cases" },
+  const cards: { label: string; tab: Tab; art: Art }[] = [
+    { label: t.ui.profileTitle, tab: "profile", art: "badge" },
+    { label: t.ui.skillsTitle, tab: "skills", art: "drum" },
+    { label: t.ui.casesTitle, tab: "cases", art: "folder" },
   ];
 
   return (
@@ -336,7 +336,7 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
               <span
                 key={i}
                 className="vn-bit"
-                style={{ left: `${b.x}%`, width: b.size, height: b.size, background: b.c, animationDuration: `${b.dur}s`, animationDelay: `${b.delay}s`, "--drift": `${b.drift}px` } as CSSProperties}
+                style={{ left: `${b.x}%`, width: b.size, height: b.size, backgroundImage: b.art, animationDuration: `${b.dur}s`, animationDelay: `${b.delay}s`, "--drift": `${b.drift}px` } as CSSProperties}
               />
             ))}
         </div>
@@ -360,14 +360,14 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
             {/* balão de emoção acima da cabeça */}
             {emotes[beat] && (
               <span key={`e${beat}`} className="vn-emote">
-                {emotes[beat]}
+                <Art3D name={emotes[beat]} size={160} className="h-full w-full" />
               </span>
             )}
             {/* fala 2: hologramas LLMs / Agentes / RAG */}
             <div className="vn-beat vn-beat-holo" data-show={beat === 1}>
               {t.ui.vnHolo.map((label, i) => (
                 <span key={label} className={`vn-holo vn-holo-${i}`} style={{ "--i": i } as CSSProperties}>
-                  <span className="vn-holo-icon" style={{ "--src": `url(/skills/${holoIcons[i]}.svg)` } as CSSProperties} />
+                  <Art3D name={holoIcons[i]} size={128} className="vn-holo-icon" />
                   {label}
                 </span>
               ))}
@@ -383,7 +383,7 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
               <span
                 key={i}
                 className="vn-bit vn-bit-front"
-                style={{ left: `${b.x}%`, width: b.size * 1.8, height: b.size * 1.8, background: b.c, animationDuration: `${b.dur * 0.7}s`, animationDelay: `${b.delay}s`, "--drift": `${b.drift}px` } as CSSProperties}
+                style={{ left: `${b.x}%`, width: b.size * 1.8, height: b.size * 1.8, backgroundImage: b.art, animationDuration: `${b.dur * 0.7}s`, animationDelay: `${b.delay}s`, "--drift": `${b.drift}px` } as CSSProperties}
               />
             ))}
         </div>
@@ -435,6 +435,7 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
               tabIndex={beat === 3 ? 0 : -1}
             >
               <span className="font-text text-xs font-bold text-pop">{String(i + 1).padStart(2, "0")}</span>
+              <Art3D name={c.art} size={128} className="vn-card-art" />
               {c.label}
               <span className="ml-auto text-pop">▶</span>
             </button>
