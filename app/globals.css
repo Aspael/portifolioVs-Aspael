@@ -353,12 +353,16 @@ body::after {
   animation-delay: calc(0.2s + var(--i, 0) * 90ms);
 }
 /* ---------- Habilidades: balas e tambor ---------- */
-/* Formato de bala: corpo reto e ponta afinada */
+/* Bala 3D: PNG em 3 fatias (culote | cápsula que estica | ponta) */
 .truth-bullet {
-  clip-path: polygon(0 0, 86% 0, 94% 18%, 100% 50%, 94% 82%, 86% 100%, 0 100%);
+  border: 0 solid transparent;
+  border-image: url("/3d/bullet.png") 0 360 0 110 fill / 0 93px 0 29px stretch;
+  text-shadow: 0 2px 0 var(--color-ink);
 }
 .truth-bullet.is-on {
-  filter: drop-shadow(0 0 10px var(--color-pop)) drop-shadow(0 0 2px var(--color-paper));
+  border-image-source: url("/3d/bullet-on.png");
+  text-shadow: none;
+  filter: drop-shadow(0 0 10px var(--color-pop));
   animation: bullet-load 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 @keyframes bullet-load {
@@ -369,6 +373,9 @@ body::after {
   transition: rotate 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 /* Ficha de competências */
+.comp-pip .anim-bar {
+  background-image: linear-gradient(rgb(255 255 255 / 0.45), transparent 45%, rgb(0 0 0 / 0.35));
+}
 .comp-pip {
   /* mesmo formato de bala da lista de habilidades */
   clip-path: polygon(0 0, 82% 0, 100% 50%, 82% 100%, 0 100%);

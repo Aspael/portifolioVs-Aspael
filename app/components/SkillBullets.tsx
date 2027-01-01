@@ -18,34 +18,8 @@ function Cylinder({ turn, icon, label }: { turn: number; icon?: string; label: s
       {/* brilho atrás */}
       <circle r="104" className="fill-pop/15" />
       <g className="cylinder-spin" style={{ rotate: `${turn * (360 / CHAMBERS)}deg` }}>
-        {/* corpo do tambor com encaixes */}
-        <path
-          d={Array.from({ length: CHAMBERS }, (_, i) => {
-            const a = ((i + 0.5) * 2 * Math.PI) / CHAMBERS;
-            const x = (Math.cos(a) * 92).toFixed(2);
-            const y = (Math.sin(a) * 92).toFixed(2);
-            return `M ${x} ${y} m -9 0 a 9 9 0 1 0 18 0 a 9 9 0 1 0 -18 0`;
-          }).join(" ")}
-          className="fill-ink"
-        />
-        <circle r="90" className="fill-paper stroke-ink" strokeWidth="6" />
-        <circle r="90" className="fill-none stroke-pop" strokeWidth="2" strokeDasharray="4 8" />
-        {/* câmaras afastadas para abrir espaço no centro */}
-        {Array.from({ length: CHAMBERS }, (_, i) => {
-          const a = (i * 2 * Math.PI) / CHAMBERS - Math.PI / 2;
-          const x = Math.cos(a) * 64;
-          const y = Math.sin(a) * 64;
-          return (
-            <g key={i} transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`}>
-              <circle r="21" className="fill-ink" />
-              <circle r="14" className="fill-acid" />
-              <circle r="6" className="fill-blood" />
-              <circle r="3.5" cx="-6" cy="-6" className="fill-paper/80" />
-            </g>
-          );
-        })}
-        <circle r="40" className="fill-ink" />
-        <circle r="40" className="fill-none stroke-pop" strokeWidth="3" strokeDasharray="6 5" />
+        {/* tambor 3D (PNG); as 6 câmaras ficam a 60° uma da outra */}
+        <image href="/3d/drum.png" x="-102" y="-102" width="204" height="204" />
       </g>
       {/* centro fixo (não gira): imagem da habilidade selecionada */}
       <circle r="33" className="fill-paper stroke-ink" strokeWidth="3" />
@@ -63,7 +37,7 @@ function Cylinder({ turn, icon, label }: { turn: number; icon?: string; label: s
         />
       )}
       {/* mira fixa no topo: a câmara "da vez" */}
-      <path d="M -14 -108 L 14 -108 L 0 -86 Z" className="fill-pop stroke-ink" strokeWidth="3" />
+      <path d="M -14 -109 L 14 -109 L 0 -88 Z" className="fill-pop stroke-ink" strokeWidth="3" />
     </svg>
   );
 }
@@ -160,11 +134,11 @@ export function SkillBullets() {
                     select(i);
                   }}
                   aria-pressed={on}
-                  className={`truth-bullet flex w-full max-w-md items-center gap-4 py-2.5 pr-14 pl-0 text-left font-display text-xl tracking-wide transition-all duration-200 sm:text-2xl ${
-                    on ? "is-on translate-x-6 bg-pop text-ink" : "bg-[#24242c] text-paper hover:translate-x-2"
+                  className={`truth-bullet flex w-full max-w-md items-center gap-3 py-2.5 pr-24 pl-8 text-left font-display text-lg tracking-wide transition-all duration-200 sm:text-2xl ${
+                    on ? "is-on translate-x-2 sm:translate-x-6 text-ink" : "text-paper hover:translate-x-2"
                   }`}
                 >
-                  <span className={`self-stretch px-2 font-text text-xs font-bold leading-[2.6] ${on ? "bg-ink text-pop" : "bg-black/40 text-paper/60"}`}>
+                  <span className={`rounded-sm px-1.5 py-0.5 font-text text-xs font-bold ${on ? "bg-ink text-pop" : "bg-black/40 text-paper/60"}`}>
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   {it.name}
