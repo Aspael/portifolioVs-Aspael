@@ -1,6 +1,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { BAYS, seeded } from "./textures";
+import { collapse, FACADE } from "./wfc";
 
 /* Geometria procedural: cada trecho da rua é montado peça a peça e fundido em
    uma malha por material. O que se repete (caixas, barras da grade, folhas,
@@ -148,6 +149,7 @@ export function buildRow(seed: number, period: number, zFront: number, detail: 0
   const bag = new Bag();
   const r = seeded(seed);
   let x = 0;
+  let shops = 0;
   let last = -1;
   while (x < period - 0.01) {
     let w = Math.round((wMin + r() * (wMax - wMin)) / BAY) * BAY;
@@ -197,30 +199,55 @@ export function buildRow(seed: number, period: number, zFront: number, detail: 0
 
     if (detail === 2) {
       // peitoris, sacadas e ar-condicionado em relevo de verdade
-      const balcony = r() < 0.4 ? (r() * f.nx) | 0 : -1;
+      // quem decide o que vai em cada janela é o colapso de função de onda
+      const plan = collapse(f.nx, f.ny, FACADE, { left: ["-"], right: ["-"], up: ["-", "p", "s"], down: ["-", "p"] }, r);
+      const pipe = night ? 0x5a4a66 : 0x8b7f96;
       for (let j = 0; j < f.ny; j++)
         for (let i = 0; i < f.nx; i++) {
           const wx = cx - bw / 2 + (i + 0.5) * f.bw;
           const wy = shop + j * f.fh;
           bag.box("paint", f.bw * 0.76, 0.07, 0.16, [wx, wy + 0.19 * f.fh, zf + 0.07], trim);
-          if (i === balcony && j > 0) {
-            bag.box("paint", f.bw * 0.95, 0.08, 0.6, [wx, wy + 0.1, zf + 0.3], trim);
+          const tile = plan[j][i];
+          if (tile.startsWith("balcony")) {
+            bag.box("paint", f.bw * (tile === "balcony" ? 0.95 : 1), 0.08, 0.6, [wx, wy + 0.1, zf + 0.3], trim);
             for (let q = 0; q < 6; q++) bag.box("metal", 0.025, 0.34, 0.025, [wx - f.bw * 0.45 + q * f.bw * 0.18, wy + 0.3, zf + 0.57], 0x2b2633);
-            bag.box("metal", f.bw * 0.95, 0.04, 0.05, [wx, wy + 0.48, zf + 0.57], 0x2b2633);
-          } else if (r() < 0.12) {
+            bag.box("metal", f.bw * (tile === "balcony" ? 0.95 : 1), 0.04, 0.05, [wx, wy + 0.48, zf + 0.57], 0x2b2633);
+          } else if (tile === "planter") {
+            bag.box("wood", f.bw * 0.7, 0.13, 0.17, [wx, wy + 0.27, zf + 0.15], 0xb5673a);
+            for (let q = 0; q < 9; q++) bag.many("sprig", "paint", () => new T.IcosahedronGeometry(0.06, 0), [wx - f.bw * 0.3 + q * f.bw * 0.075, wy + 0.36 + r() * 0.06, zf + 0.13 + r() * 0.07], q % 3 ? 0x2c9a5c : [0xff5aa5, 0xffd21a, 0xf6f1e7][(r() * 3) | 0], [r() * 3, r() * 3, 0]);
+          } else if (tile === "shutter") {
+            for (const s of [-1, 1]) {
+              bag.box("paint", f.bw * 0.17, 0.66 * f.fh, 0.05, [wx + s * f.bw * 0.4, wy + 0.53 * f.fh, zf + 0.04], trim);
+              for (let q = 0; q < 5; q++) bag.box("paint", f.bw * 0.13, 0.03, 0.03, [wx + s * f.bw * 0.4, wy + (0.29 + q * 0.12) * f.fh, zf + 0.075], color, [0.5, 0, 0]);
+            }
+          } else if (tile === "pipe") {
+            const px = wx + f.bw * 0.43;
+            bag.many("pipe", "metal", () => new T.CylinderGeometry(0.045, 0.045, 1, 10), [px, wy + f.fh / 2, zf + 0.09], pipe, undefined, [1, f.fh, 1]);
+            bag.many("ring", "metal", () => new T.TorusGeometry(0.055, 0.014, 6, 12).rotateX(Math.PI / 2), [px, wy + 0.1, zf + 0.09], 0x2b2633);
+          } else if (tile.startsWith("stairs")) {
+            // escada de incêndio: patamar, corrimão e lance inclinado
+            bag.box("metal", f.bw * 0.96, 0.035, 0.5, [wx, wy + 0.1, zf + 0.27], 0x3a2f45);
+            for (const y of [0.28, 0.44]) bag.box("metal", f.bw * 0.96, 0.025, 0.025, [wx, wy + y, zf + 0.51], 0x3a2f45);
+            for (let q = 0; q < 4; q++) bag.box("metal", 0.025, 0.36, 0.025, [wx - f.bw * 0.46 + q * f.bw * 0.307, wy + 0.27, zf + 0.51], 0x3a2f45);
+            if (tile === "stairs") {
+              const a = (j % 2 ? 1 : -1) * 0.62;
+              for (const q of [0.3, 0.44]) bag.box("metal", 0.03, f.fh * 0.98, 0.03, [wx, wy + 0.1 - f.fh / 2, zf + q], 0x3a2f45, [0, 0, a]);
+              for (let q = 0; q < 7; q++) { const k = (q - 3) * f.fh * 0.13; bag.box("metal", 0.12, 0.02, 0.15, [wx - Math.sin(a) * k, wy + 0.1 - f.fh / 2 + Math.cos(a) * k, zf + 0.37], 0x3a2f45); }
+            }
+          } else if (tile === "ac") {
             bag.box("metal", 0.4, 0.26, 0.26, [wx, wy + 0.06, zf + 0.15], 0xb0aab8);
             bag.cyl("metal", 0.09, 0.09, 0.02, [wx - 0.06, wy + 0.06, zf + 0.29], 0x2b2633, [Math.PI / 2, 0, 0]);
           }
         }
-      storefront(bag, r, cx, zf, bw, trim, night);
+      storefront(bag, r, cx, zf, bw, trim, night, shops++);
     }
     x += w;
   }
   return bag;
 }
 
-function storefront(bag: Bag, r: () => number, x: number, zf: number, w: number, trim: number, night: boolean) {
-  const n = [NEON.warm, NEON.pop, NEON.glitch, NEON.warm][(r() * 4) | 0];
+function storefront(bag: Bag, r: () => number, x: number, zf: number, w: number, trim: number, night: boolean, turn: number) {
+  const n = [NEON.warm, NEON.glitch, NEON.warm, NEON.pop][turn % 4]; // vizinhas nunca repetem a cor
   bag.box("paint", w, 1.5, 0.3, [x, 0.75, zf - 0.32], 0x1d1724);
   for (const s of [-1, 1]) bag.box("paint", 0.24, 1.5, 0.5, [x + s * (w / 2 - 0.12), 0.75, zf - 0.12], trim);
   bag.box("paint", w, 0.2, 0.34, [x, 1.46, zf], trim);
