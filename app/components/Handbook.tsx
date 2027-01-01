@@ -158,12 +158,7 @@ function ProfilePanel({ booted, onGo }: { booted: boolean; onGo: (tab: Tab) => v
 /* ---------------- Aba: Projetos ----------------
    Lista à esquerda, leitura do projeto selecionado à direita e a stack
    em ícones neon. */
-const catIcon: Record<CaseCategory, ReactNode> = {
-  ia: <SparkIcon />,
-  rpa: <BotIcon />,
-  backend: <CodeIcon />,
-  data: <ChartIcon />,
-};
+const catArt: Record<CaseCategory, Art> = { ia: "chip", rpa: "robot", backend: "server", data: "chart" };
 
 // Ícones (em /public/skills) das tecnologias da stack
 const stackIcon: Record<string, string> = {
@@ -193,7 +188,7 @@ function CasesPanel() {
   const pad = (v: number) => String(v).padStart(2, "0");
 
   return (
-    <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+    <div className="grid grid-cols-1 gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
       {/* categorias + lista de projetos */}
       <div>
         <PanelTitle>{t.ui.casesTitle}</PanelTitle>
@@ -218,6 +213,7 @@ function CasesPanel() {
                   }`}
                 >
                   <span className={`font-pixel text-[8px] ${on ? "text-acid" : "text-pop group-hover:text-ink"}`}>{pad(i + 1)}</span>
+                  <Art3D name={catArt[c.category]} size={64} className="-my-1 size-7 shrink-0" />
                   <span className="min-w-0 flex-1 truncate font-vt text-xl leading-tight">{c.title}</span>
                   {c.featured && <span className={on ? "text-acid" : "text-acid group-hover:text-ink"} aria-label={t.ui.featured}>★</span>}
                   <span className={on ? "hb-arrow-bob" : "opacity-0"} aria-hidden>
@@ -238,7 +234,7 @@ function CasesPanel() {
         </PanelTitle>
         <div key={current.repo} className="hb-switch rounded-lg border-2 border-pop/40 bg-ink/50 p-3 sm:p-4" aria-live="polite">
           <div className="flex items-center gap-4">
-            <span className="hb-neon grid size-14 shrink-0 place-items-center rounded-md text-acid [&_svg]:size-7">{catIcon[current.category]}</span>
+            <Art3D key={current.category} name={catArt[current.category]} size={200} className="hb-pop3d size-20 shrink-0 sm:size-24" />
             <div className="min-w-0">
               <p className="font-pixel text-[8px] leading-relaxed text-pop">
                 {t.ui.caseCategory[current.category]}
