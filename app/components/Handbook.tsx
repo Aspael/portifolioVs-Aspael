@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { caseCategories, getCases, profile, type CaseCategory } from "../data";
 import { useLang } from "./LanguageProvider";
 import { Art3D, type Art } from "./Art3D";
@@ -18,6 +18,10 @@ function ageFrom(iso: string) {
   const hadBirthday = month > m || (month === m && now.getDate() >= d);
   return now.getFullYear() - y - (hadBirthday ? 0 : 1);
 }
+
+// A idade não muda com a página aberta: não há o que assinar
+const noSubscribe = () => () => {};
+const readAge = () => ageFrom(profile.birthDate);
 
 const idx = (i: number) => ({ "--i": i }) as CSSProperties;
 
@@ -67,8 +71,7 @@ function Chips<T extends string | number>({ options, value, onChange }: { option
 function ProfilePanel({ booted, onGo }: { booted: boolean; onGo: (tab: Tab) => void }) {
   const { t } = useLang();
   // Calculada no navegador: a página é estática, então a idade não fica "congelada" na data do build
-  const [age, setAge] = useState<number | null>(null);
-  useEffect(() => setAge(ageFrom(profile.birthDate)), []);
+  const age = useSyncExternalStore(noSubscribe, readAge, () => null);
 
   const fields: { icon: Art; label: string; value: string; tone?: "hate" | "idea" }[] = [
     { icon: "cake", label: t.ui.fAge, value: age === null ? "··" : `${age} ${t.ui.ageUnit}` },
