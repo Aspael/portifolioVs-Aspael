@@ -344,13 +344,17 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
   // depois da primeira troca de aba, as animações não esperam mais a tela "ligar"
   const [booted, setBooted] = useState(false);
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "profile", label: t.ui.tabProfile },
-    { id: "skills", label: t.ui.skillsTitle },
-    { id: "cases", label: t.ui.casesTitle },
-    { id: "contact", label: t.ui.contact },
+  const tabs: { id: Tab; label: string; art: Art }[] = [
+    { id: "profile", label: t.ui.tabProfile, art: "badge" },
+    { id: "skills", label: t.ui.skillsTitle, art: "drum" },
+    { id: "cases", label: t.ui.casesTitle, art: "folder" },
+    { id: "contact", label: t.ui.contact, art: "dish" },
   ];
   const current = tabs.find((x) => x.id === tab)!;
+  const go = (id: Tab) => {
+    setTab(id);
+    setBooted(true);
+  };
 
   // A grade mais forte acompanha o mouse pela tela
   const trackGrid = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -395,7 +399,7 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
               </span>
             </div>
 
-            <div className="relative grid md:grid-cols-[190px_1fr]">
+            <div className="relative grid md:grid-cols-[212px_1fr]">
               {/* menu de abas: trocam o conteúdo da tela */}
               <div
                 role="tablist"
@@ -410,17 +414,12 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
                     id={`hb-tab-${x.id}`}
                     aria-selected={tab === x.id}
                     aria-controls="hb-panel"
-                    onClick={() => {
-                      setTab(x.id);
-                      setBooted(true);
-                    }}
-                    className={`hb-tab flex shrink-0 items-center gap-2 rounded-md px-3 py-2.5 text-left font-pixel text-[10px] uppercase ${
+                    onClick={() => go(x.id)}
+                    className={`hb-tab flex shrink-0 items-center gap-2 rounded-md px-2.5 py-2.5 text-left font-pixel text-[9px] uppercase ${
                       tab === x.id ? "bg-paper text-ink" : "text-paper/70"
                     }`}
                   >
-                    <span className="hb-arrow text-pop" aria-hidden>
-                      ▶
-                    </span>
+                    <Art3D name={x.art} size={64} className="hb-tab-art size-7 md:size-9" />
                     <span className="hb-tab-label">{x.label}</span>
                   </button>
                 ))}

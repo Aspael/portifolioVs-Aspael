@@ -608,18 +608,6 @@ body::after {
 .hb-tab:hover .hb-tab-label {
   animation: hb-glitch 0.3s steps(2) 2;
 }
-.hb-tab .hb-arrow {
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.hb-tab[aria-selected="true"] .hb-arrow,
-.hb-tab:hover .hb-arrow {
-  opacity: 1;
-  animation: hb-bob 0.6s steps(2) infinite;
-}
-.hb-tab:hover .hb-arrow {
-  color: var(--color-ink);
-}
 @keyframes hb-bob {
   50% { transform: translateX(3px); }
 }
