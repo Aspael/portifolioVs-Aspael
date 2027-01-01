@@ -1,7 +1,9 @@
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
+import { facadeShader } from "./facade";
 import { buildRow, buildStreet, CLIP, clipmap, LAMP, LAMP_X, NEON, STREET, type Kind } from "./geometry";
 import { createPost, GRADE } from "./post";
+import { ATMOSPHERE, bakeAtmosphere } from "./sky";
 import { facadeTextures, grainNormal, machineTextures, moonTexture, noiseTexture, seeded, woodTextures } from "./textures";
 
 /* ============================================================
@@ -26,6 +28,7 @@ const SPEED = 1.45; // unidades por segundo, no ritmo do passo
 const FAR = 220;
 
 const SKY = /* glsl */ `
+${ATMOSPHERE}
 uniform sampler2D noise; uniform float time, night; varying vec3 vDir;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
 void main(){
@@ -40,6 +43,7 @@ void main(){
     col = mix(vec3(.62,.045,.23), vec3(.16,.022,.13), smoothstep(0., .13, h));
     col = mix(col, vec3(.030,.010,.055), smoothstep(.08, .34, h));
     col = mix(col, vec3(.006,.004,.016), smoothstep(.3, .75, h));
+    col += atmosphere(d) * vec3(.05,.045,.07); // luar espalhado
     float m = smoothstep(.50, .74, c);
     float lit = smoothstep(.0, .12, c - texture2D(noise, cp * .15 + vec2(.03,.034) + time * .0012).r * .68 - b * .32 + .05);
     col = mix(col, mix(vec3(.07,.02,.09), vec3(.42,.07,.24), lit * (1. - h)), m * .75);
@@ -50,8 +54,9 @@ void main(){
     float tw = .6 + .4 * sin(time * (1. + s * 3.) + s * 40.);
     col += step(.955, s) * smoothstep(.13, .0, length(o)) * tw * smoothstep(.12, .4, h) * (1. - m) * vec3(1.3,1.15,1.4);
   } else {
-    col = mix(vec3(1.,.66,.70), vec3(.36,.68,1.1), smoothstep(0., .2, h));
-    col = mix(col, vec3(.06,.30,.92), smoothstep(.1, .62, h));
+    // céu físico, com um toque de rosa da cidade no horizonte
+    col = atmosphere(d) * vec3(1.12,1.28,1.55);
+    col = mix(col, vec3(1.,.66,.72), .42 * (1. - smoothstep(0., .16, h)));
     float m = smoothstep(.46, .56, c);
     float up = texture2D(noise, cp * .15 + vec2(-.03,.036) + time * .0012).r * .68 + b * .32;
     float lit = smoothstep(-.06, .1, c - up);
@@ -185,6 +190,42 @@ const GROUND = {
     }`,
 };
 
+/* Pálpebras e mão: em vez de desenhar quadros novos, o shader desloca a leitura
+   das texturas do personagem. */
+const ACT = /* glsl */ `
+uniform float uNight, uBlink; uniform vec4 uEyes; uniform vec2 uHand; uniform vec3 uTap;
+vec2 WUV;
+float lid(vec2 p, float cx, float rx, float drop){
+  // y: 292 = pele acima do cílio, 323 = base do cílio, 358 = fim do olho
+  float u = (p.x - cx) / rx;
+  float arc = max(0., 1. - u * u);
+  float d = drop * 30. * arc; // fecha em arco
+  if(d < .01) return p.y;
+  if(p.y < 292. || p.y > 368.) return p.y;
+  // abaixo do cílio: o olho é coberto de baixo para cima pela pele da bochecha
+  if(p.y > 323. + d){
+    float low = 323. + drop * 42. * smoothstep(0., .22, arc);
+    return low + (p.y - 323. - d) * (368. - low) / (45. - d);
+  }
+  float y = p.y - 292.;
+  float skin = 17.; // altura da pele até o cílio
+  return y < skin + d ? 292. + y * skin / (skin + d) : p.y - d; // pálpebra estica, cílio desce
+}
+vec2 act(vec2 uv){
+  float row = floor(uv.y * 4.);
+  vec2 p = vec2(uv.x * 512., (1. - (uv.y * 4. - row)) * 840.);
+  p.y = lid(p, uEyes.x, 56., uBlink);
+  p.y = lid(p, uEyes.y, 38., uBlink);
+  // mão que digita: move a mão inteira, sem arrastar o tablet
+  vec2 h = (p - uHand) / vec2(62., 60.);
+  float w = 1. - smoothstep(.45, 1., length(h));
+  float edge = uHand.x + 74. - (p.y - (uHand.y - 83.)) * .425; // borda do tablet
+  w *= smoothstep(0., 12., edge - p.x);
+  // o indicador (parte de cima) mexe mais que o punho
+  p -= uTap.xy * w * mix(1.25, .6, smoothstep(-.5, .6, h.y));
+  return vec2(p.x / 512., (row + 1. - p.y / 840.) / 4.);
+}`;
+
 export type City = { pointer(x: number, y: number): void; pause(v: boolean): void; dispose(): void };
 
 export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; calm: boolean; /** onde o personagem está na tela */ anchor: () => DOMRect | null; onReady: () => void; onFail: () => void }): City {
@@ -232,12 +273,14 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     neon: new T.MeshBasicMaterial({ vertexColors: true }),
   };
   Object.values(mats).forEach(keep);
+  facadeShader(mats.facade as T.MeshStandardMaterial, noise, night);
 
   /* ---- céu HDR: o mesmo céu procedural (com valores acima de 1) ilumina a
      cena e aparece refletido nos vidros, metais e no personagem ---- */
+  const air = keep(bakeAtmosphere(renderer, new T.Vector3(0.35, 0.33, -1)));
   const skyMat = keep(new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, fog: false,
-    uniforms: { noise: { value: noise }, time: { value: 0 }, night: { value: night ? 1 : 0 } },
+    uniforms: { air: { value: air.texture }, noise: { value: noise }, time: { value: 0 }, night: { value: night ? 1 : 0 } },
     vertexShader: "varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
     fragmentShader: SKY,
   }));
@@ -460,9 +503,12 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   star.visible = star.frustumCulled = false;
   star.layers.set(2);
   scene.add(star);
-  scene.traverse((o) => {
-    if ((o as T.Light).isLight) o.layers.enable(2);
-  });
+  // só recebe luz neutra: nada das luzes coloridas da rua
+  key.layers.enable(2);
+  if (lamp) lamp.layers.enable(2);
+  const soft = new T.HemisphereLight(0xf2ecff, 0x6b5a60, night ? 0.9 : 1);
+  soft.layers.set(2);
+  scene.add(soft);
   let sheets: T.Texture[] = [];
   let heroZ = 6.5;
   const loader = new T.TextureLoader();
@@ -480,25 +526,27 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
       roughness: 1, metalness: 1, transparent: true, alphaTest: 0.3, envMapIntensity: night ? 1.5 : 1, fog: false,
     }));
     const relight = (s: T.WebGLProgramParametersWithUniforms) => {
-      s.uniforms.uNight = { value: night ? 1 : 0 };
+      Object.assign(s.uniforms, { uNight: { value: night ? 1 : 0 }, uEyes: act.eyes, uBlink: act.blink, uHand: act.hand, uTap: act.tap });
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + ACT);
+      // todos os mapas (cor, relevo, oclusão, rugosidade, metal) leem a mesma
+      // posição deformada, então a pálpebra e a mão se mexem com a luz certa
+      for (const c of ["map_fragment", "normal_fragment_maps", "roughnessmap_fragment", "metalnessmap_fragment", "aomap_fragment"] as const)
+        s.fragmentShader = s.fragmentShader.replace(`#include <${c}>`, T.ShaderChunk[c].replace(/texture2D\( (\w+), v\w+Uv \)/g, "textureGrad( $1, WUV, dFdx(vMapUv), dFdy(vMapUv) )"));
       s.fragmentShader = s.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform float uNight;")
+        .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nWUV = act(vMapUv);")
         .replace("#include <emissivemap_fragment>", /* glsl */ `
           vec2 luv = vec2(vMapUv.x, fract(vMapUv.y * ${FRAMES.toFixed(1)}));
-          // luz de contorno: rosa à esquerda, ciano à direita (a assinatura do site)
-          float eL = 1. - texture2D(map, vMapUv + vec2(-.018, .0012)).a;
-          float eR = 1. - texture2D(map, vMapUv + vec2(.016, .0012)).a;
-          totalEmissiveRadiance += (diffuseColor.rgb + .12) * mix(vec3(1.5,1.1,.7) * eL, vec3(2.6,.25,1.3) * eL + vec3(.15,1.3,1.7) * eR, uNight);
-          // a tela do tablet ilumina o rosto e as mãos
+          // a tela do tablet ilumina o rosto e as mãos (branco suave, e pisca de leve a cada tecla)
           vec2 gq = (luv - vec2(.70, .56)) * vec2(1., 1.64);
-          totalEmissiveRadiance += diffuseColor.rgb * vec3(.10,.62,.85) * exp(-dot(gq, gq) * 14.) * mix(.18, .75, uNight);
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(.80,.86,1.) * exp(-dot(gq, gq) * 14.) * mix(.12, .42, uNight) * (1. + uTap.z * .35);
           // luz suave de cinema (rebatedor): revela os cachos e as dobras da roupa
           float wrap = .5 + .5 * dot(normal, normalize(vec3(.42, .62, .66)));
-          totalEmissiveRadiance += (diffuseColor.rgb + .006) * wrap * wrap * texture2D(aoMap, vAoMapUv).r * mix(vec3(.30,.28,.25), vec3(.62,.50,.56), uNight);
+          totalEmissiveRadiance += (diffuseColor.rgb + .006) * wrap * wrap * texture2D(aoMap, WUV).r * mix(vec3(.30,.28,.25), vec3(.60,.56,.56), uNight);
         `);
     };
     mat.onBeforeCompile = relight;
     const sharp = keep(mat.clone());
+    sharp.envMapIntensity = night ? 0.4 : 0.8;
     sharp.alphaTest = 0;
     sharp.depthTest = sharp.depthWrite = false;
     sharp.customProgramCacheKey = () => "sharp";
@@ -508,13 +556,43 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
       s.uniforms.uSize = { value: screen };
       s.fragmentShader = s.fragmentShader
         .replace("#include <common>", "#include <common>\nuniform sampler2D uBloom;\nuniform vec2 uSize;\n" + GRADE)
-        .replace("#include <tonemapping_fragment>", "gl_FragColor.rgb = srgb(grade(min(gl_FragColor.rgb, vec3(30.)) + texture2D(uBloom, gl_FragCoord.xy / uSize).rgb * mix(.03, .08, uNight), uNight));")
+        .replace("#include <tonemapping_fragment>", "gl_FragColor.rgb = srgb(grade(min(gl_FragColor.rgb, vec3(30.)) + texture2D(uBloom, gl_FragCoord.xy / uSize).rgb * .02, uNight));")
         .replace("#include <colorspace_fragment>", "");
     };
     hero.material = mat;
     star.material = sharp;
     hero.visible = star.visible = true;
   });
+  /* Atuação: pisca os olhos e digita no tablet. Posições em pixels do quadro
+     (512×840), medidas em cada um dos 4 quadros da caminhada. */
+  const act = {
+    eyes: { value: new T.Vector4() }, // centro x dos dois olhos
+    blink: { value: 0 },
+    hand: { value: new T.Vector2() },
+    tap: { value: new T.Vector3() }, // deslocamento x, y e força do toque
+  };
+  const EYES = [[260, 387], [225, 351], [264, 390], [248, 375]];
+  const HAND = [[304, 495], [262, 486], [314, 488], [298, 492]];
+  const dice = (n: number) => Math.abs(Math.sin(n * 127.1 + 3.7) * 43758.5453) % 1;
+  const perform = (k: number) => {
+    act.eyes.value.set(EYES[k][0], EYES[k][1], 0, 0);
+    act.hand.value.set(HAND[k][0], HAND[k][1]);
+    // uma piscada a cada ~3,2 s, em momento variado; às vezes dupla
+    const n = Math.floor(time / 3.2);
+    const at = (time % 3.2) - 0.5 - dice(n) * 1.8;
+    const lid = (x: number) => (x < 0 || x > 0.24 ? 0 : x < 0.08 ? x / 0.08 : x < 0.12 ? 1 : 1 - (x - 0.12) / 0.12);
+    act.blink.value = Math.max(lid(at), dice(n + 9) > 0.7 ? lid(at - 0.32) : 0);
+    // digitação: rajadas de ~7 toques por segundo com pausas para pensar
+    const busy = opts.calm ? 0 : Math.min(1, Math.max(0, 1.6 + 2.2 * Math.sin(time * 0.9) + Math.sin(time * 2.3)));
+    const key = Math.floor(time * 7);
+    const f = time * 7 - key;
+    const hit = Math.sin(Math.min(1, f * 1.5) * Math.PI) ** 2;
+    const from = dice(key) - 0.5;
+    const to = dice(key + 1) - 0.5;
+    const e = f * f * (3 - 2 * f);
+    const along = from + (to - from) * e; // vai de tecla em tecla
+    act.tap.value.set((-3 + hit * 8 - along * 4) * busy, (-4 * hit + along * 15) * busy, hit * busy);
+  };
   const screen = new T.Vector2(1, 1);
   const ray = new T.Vector3();
   const onPlane = (nx: number, ny: number, out: T.Vector3) => {
@@ -544,6 +622,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     gu.hero.value.set(hero.position.x, -heroZ, hero.scale.x);
     const k = Math.floor(time / (opts.calm ? 0.36 : 0.18)) % FRAMES;
     sheets.forEach((m) => m.offset.set(0, 1 - (k + 1) / FRAMES));
+    perform(k);
     post.uniforms.hero.value.set(x0, y0, x1, y1);
     post.uniforms.heroZ.value = heroZ;
   };
@@ -718,8 +797,11 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     renderer.setRenderTarget(post.main);
     const city = renderer.compileAsync(scene, camera);
     renderer.setRenderTarget(null);
-    const person = renderer.compileAsync(star, camera, scene);
     scene.add(star);
+    const mask = camera.layers.mask;
+    camera.layers.set(2);
+    const person = renderer.compileAsync(star, camera, scene);
+    camera.layers.mask = mask;
     return Promise.all([city, person, post.warm()]);
   });
   compiled.then(() => {

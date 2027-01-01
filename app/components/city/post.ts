@@ -37,7 +37,7 @@ void main(){
 /* Oclusão de ambiente (SSAO): em cada ponto, olha 7 vizinhos na profundidade e
    escurece cantos e frestas onde a luz ambiente não chega. */
 const AO = /* glsl */ `
-uniform sampler2D tDepth; uniform float near, far, aspect, th; varying vec2 vUv;
+uniform sampler2D tDepth; uniform vec2 sun; uniform float near, far, aspect, th; varying vec2 vUv;
 float lin(vec2 u){ float d = texture2D(tDepth, u).r; return near * far / (far - d * (far - near)); }
 vec3 pos(vec2 u){ float z = lin(u); return vec3((u * 2. - 1.) * vec2(aspect * th, th) * z, -z); }
 void main(){
@@ -53,7 +53,10 @@ void main(){
     occ += max(0., dot(v, n) - .012 * -P.z * .1 - .008) / (dot(v, v) + .03);
   }
   float ao = clamp(1. - occ * .08, 0., 1.);
-  gl_FragColor = vec4(mix(ao, 1., smoothstep(38., 75., -P.z)));
+  // canal G: céu aberto em volta do astro (de onde saem os raios crepusculares)
+  vec2 s = (vUv - sun) * vec2(aspect, 1.);
+  float open = step(112., -P.z) * exp(-dot(s, s) * 5.);
+  gl_FragColor = vec4(mix(ao, 1., smoothstep(38., 75., -P.z)), open, 0., 1.);
 }`;
 
 /** Exposição, curva de filme e correção de cor (usadas também no personagem) */
@@ -145,6 +148,10 @@ void main(){
 
   vec2 sd = (vUv - sun) * vec2(aspect, 1.);
   float s2 = dot(sd, sd);
+  // perspectiva aérea (Rayleigh): com a distância o azul se perde da cor do
+  // objeto e volta como luz espalhada no caminho
+  vec3 ext = exp(-min(z, 120.) * vec3(5.8, 13.5, 33.1) * mix(1.9e-4, .4e-4, night));
+  col = mix(col, col * ext + (1. - ext) * mix(vec3(.55,.74,1.05), vec3(.07,.035,.15), night), step(z, 112.) * (1. - me));
   // dispersão da luz no ar: a névoa distante acende na direção do astro
   float air = 1. - exp(-min(z, 120.) * .011);
   col += air * (exp(-s2 * 2.6) * .7 + exp(-s2 * 16.)) * mix(vec3(.34,.24,.13), vec3(.105,.030,.075), night);
@@ -154,13 +161,17 @@ void main(){
   vec3 ring = exp(-rq * rq);
   col += ring * air * step(112., z) * mix(.05, .035, night);
 
-  // raios de luz saindo do sol / da lua
-  vec2 dir = (sun - vUv) / 11.;
+  // raios crepusculares: a luz do astro passa pelos vãos entre os prédios e
+  // desenha feixes na névoa; o que está na frente (prédio, poste) faz sombra
+  vec2 dir = (sun - vUv) / 14.;
   vec2 p = vUv + dir * (jit + .5);
-  vec3 rays = vec3(0.);
+  float rays = 0.;
   float w = 1.;
-  for(int i = 0; i < 11; i++){ rays += texture2D(tBloom, p).rgb * w; w *= .9; p += dir; }
-  col += rays / 11. * exp(-s2 * 2.2) * mix(vec3(1.,.82,.55) * .09, vec3(1.,.55,.8) * .06, night);
+  for(int i = 0; i < 14; i++){ rays += texture2D(tAO, p).g * w; w *= .94; p += dir; }
+  float ang = atan(sd.y, sd.x);
+  float gaps = .62 + .38 * sin(ang * 13. + sin(ang * 5. + time * .628) * 1.6) * sin(ang * 29. + 1.3); // vãos entre nuvens
+  rays = rays / 9.6;
+  col += rays * gaps * exp(-s2 * 1.5) * mix(1., .35, step(112., z)) * mix(vec3(1.,.80,.50) * .62, vec3(.72,.42,.78) * .30, night);
 
   col = grade(col, night);
   col *= 1. - smoothstep(.12, .62, r2) * .55;
@@ -185,7 +196,7 @@ export function createPost(renderer: T.WebGLRenderer, night: boolean) {
     new T.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: add ? T.AdditiveBlending : T.NoBlending });
   const down = mk(DOWN, { t: { value: null }, px: { value: new T.Vector2() }, cut: { value: 0 } });
   const up = mk(UP, { t: { value: null }, px: { value: new T.Vector2() }, k: { value: 0.8 } }, true);
-  const ao = mk(AO, { tDepth: { value: main.depthTexture }, near: { value: 1 }, far: { value: 100 }, aspect: { value: 1 }, th: { value: 0.3 } });
+  const ao = mk(AO, { sun: { value: new T.Vector2() }, tDepth: { value: main.depthTexture }, near: { value: 1 }, far: { value: 100 }, aspect: { value: 1 }, th: { value: 0.3 } });
   const final = mk(FINAL, {
     tAO: { value: aoT.texture },
     hero: { value: new T.Vector4(2, 2, 2, 2) },
@@ -244,6 +255,7 @@ export function createPost(renderer: T.WebGLRenderer, night: boolean) {
       const auto = renderer.autoClear;
       renderer.autoClear = false;
       for (const k of ["near", "far", "aspect", "th"]) ao.uniforms[k].value = final.uniforms[k].value;
+      ao.uniforms.sun.value.copy(final.uniforms.sun.value);
       pass(ao, aoT);
       let src: T.WebGLRenderTarget = main;
       chain.forEach((t, i) => {

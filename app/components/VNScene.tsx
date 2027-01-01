@@ -130,7 +130,7 @@ function Street() {
 /* ---------------- Personagem ----------------
    Folha de sprites (public/assets/personagem-3d.webp): 4 quadros da caminhada
    (512×840 cada, empilhados na vertical, fundo transparente), já com relevo,
-   oclusão e luz de contorno aplicados sobre o desenho original
+   oclusão e luz de estúdio aplicados sobre o desenho original
    (personagem.webp). Com o 3D ligado, esta imagem só marca o lugar: quem
    aparece é o personagem dentro da cena (city/engine.ts).
    A janela mostra um quadro só; a folha sobe um quadro por vez no ritmo do vídeo
@@ -368,11 +368,7 @@ export function VNScene({ beat, talking, covered, onOpenHandbook }: { beat: numb
               </div>
             </div>
             {/* tablet na mão do personagem: abre o Handbook */}
-            <button type="button" className="vn-tablet" data-hint={beat === 4} onClick={() => onOpenHandbook()} aria-label={t.ui.vnTablet}>
-              <span className="vn-tablet-tag" aria-hidden>
-                ◀ {t.ui.profileTitle.toUpperCase()}
-              </span>
-            </button>
+            <button type="button" className="vn-tablet" onClick={() => onOpenHandbook()} aria-label={t.ui.vnTablet} title={t.ui.vnTablet} />
             {/* balão de emoção acima da cabeça */}
             {emotes[beat] && (
               <span key={`e${beat}`} className="vn-emote">
@@ -459,12 +455,6 @@ export function VNScene({ beat, talking, covered, onOpenHandbook }: { beat: numb
             </button>
           ))}
         </nav>
-
-        {/* fala 5: chamada para tocar no tablet */}
-        <div className="vn-beat vn-scroll" data-show={beat === 4}>
-          <span className="slant-tag bg-acid px-5 py-1.5 pr-10 font-display text-2xl tracking-widest text-ink">{t.ui.vnScroll}</span>
-          <span className="vn-scroll-arrow" aria-hidden>◀</span>
-        </div>
       </div>
 
       {/* placa: ícone grande de sol/lua, DIA/NOITE e a hora de Manaus */}
