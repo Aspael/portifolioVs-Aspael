@@ -1,8 +1,8 @@
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { buildRow, buildStreet, LAMP, LAMP_X, NEON, STREET, type Kind } from "./geometry";
-import { createPost } from "./post";
-import { facadeTextures, moonTexture, noiseTexture, seeded } from "./textures";
+import { createPost, GRADE } from "./post";
+import { facadeTextures, grainNormal, machineTextures, moonTexture, noiseTexture, seeded, woodTextures } from "./textures";
 
 /* ============================================================
    Cidade 3D em tempo real (WebGL), atrás do personagem.
@@ -10,6 +10,10 @@ import { facadeTextures, moonTexture, noiseTexture, seeded } from "./textures";
    A câmera fica parada e o mundo anda para a esquerda; a perspectiva cuida
    da profundidade (o que está longe anda devagar). Cada fileira é um trecho
    que se repete, então a caminhada nunca acaba.
+
+   O personagem também está na cena: o desenho original ganhou mapas de relevo,
+   oclusão, rugosidade e metal, então recebe a luz do poste, faz sombra e
+   aparece no reflexo do chão. Ele segue a posição do sprite do HTML.
 
    Qualidade automática: se os quadros demoram, a resolução interna cai em
    passos até ficar fluido no aparelho do visitante.
@@ -61,6 +65,10 @@ void main(){
 const GROUND = {
   name: "Ground",
   uniforms: {
+    ...T.UniformsUtils.clone(T.UniformsLib.lights),
+    grain: { value: null },
+    lampX: { value: 0 },
+    hero: { value: new T.Vector3(0, 0, 0) },
     color: { value: null },
     tDiffuse: { value: null },
     textureMatrix: { value: null },
@@ -72,10 +80,27 @@ const GROUND = {
     sunDir: { value: new T.Vector3() },
   },
   vertexShader: /* glsl */ `
+    #define HAS_NORMAL
+    #include <common>
+    #include <shadowmap_pars_vertex>
     uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW;
-    void main(){ vUv = textureMatrix * vec4(position, 1.); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    void main(){
+      #include <beginnormal_vertex>
+      #include <defaultnormal_vertex>
+      vUv = textureMatrix * vec4(position, 1.);
+      vec4 worldPosition = modelMatrix * vec4(position, 1.);
+      vec4 mvPosition = viewMatrix * worldPosition;
+      vW = worldPosition.xyz;
+      gl_Position = projectionMatrix * mvPosition;
+      #include <shadowmap_vertex>
+    }`,
   fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse, noise; uniform float scroll, night, fogDensity; uniform vec3 fogColor, sunDir, color;
+    #include <common>
+    #include <packing>
+    #include <lights_pars_begin>
+    #include <shadowmap_pars_fragment>
+    #include <shadowmask_pars_fragment>
+    uniform sampler2D tDiffuse, noise, grain; uniform vec3 hero; uniform float lampX, scroll, night, fogDensity; uniform vec3 fogColor, sunDir, color;
     varying vec4 vUv; varying vec3 vW;
     void main(){
       vec2 p = vec2(vW.x + scroll, -vW.z);
@@ -97,11 +122,19 @@ const GROUND = {
       float puddle = smoothstep(.50, .60, n1.r * .75 + n1.g * .25) * mix(.75, 1., road);
       float wet = mix(.10, .42, night) + puddle * mix(.5, .58, night);
       base *= 1. - wet * .45;
+      // relevo do piso (mapa de normais) e sombras suaves
+      vec3 gn = texture2D(grain, p * .9).xyz * 2. - 1.;
+      vec3 N = normalize(vec3(gn.x * (1. - puddle * .9), 1.1, -gn.y * (1. - puddle * .9)));
+      float sh = getShadowMask();
       // luz dos postes / do sol
-      vec3 light = mix(vec3(1.5,1.36,1.24), vec3(.32,.20,.40), night);
-      float lx = mod(p.x - ${(LAMP_X + LAMP.dx).toFixed(2)} + ${(STREET / 2).toFixed(1)}, ${STREET.toFixed(1)}) - ${(STREET / 2).toFixed(1)};
-      vec2 ld = vec2(lx, p.y - ${(-LAMP.z).toFixed(2)});
-      light += night * vec3(1.,.66,.36) * 7.5 * exp(-dot(ld, ld) * .30);
+      vec3 light = mix(vec3(.50,.50,.66), vec3(.22,.13,.30), night) + mix(vec3(1.25,1.08,.80), vec3(.16,.12,.22), night) * sh * max(0., dot(N, sunDir)) * 1.25;
+      vec3 toL = vec3(lampX, ${LAMP.y.toFixed(2)}, ${LAMP.z.toFixed(2)}) - vW;
+      float lx = mod(toL.x + ${(STREET / 2).toFixed(1)}, ${STREET.toFixed(1)}) - ${(STREET / 2).toFixed(1)};
+      float mine = step(abs(toL.x - lx), .01); // só o poste mais próximo projeta sombra
+      toL.x = lx;
+      vec3 Ld = normalize(toL);
+      float pool = 7.5 * exp(-(toL.x * toL.x + toL.z * toL.z) * .26) * mix(1., mix(.16, 1., sh), mine) * night;
+      light += vec3(1.,.66,.36) * pool * max(0., dot(N, Ld)) * 1.1;
       // vitrines do outro lado da rua derramam cor no asfalto
       light += night * (.5 + .5 * sin(p.x * .39 + vec3(0.,4.2,2.2))) * vec3(1.,.35,.8) * 1.3 * smoothstep(9., 17., p.y);
       vec3 col = base * light;
@@ -114,6 +147,12 @@ const GROUND = {
       rf /= 5.;
       float fr = .05 + .95 * pow(1. - max(V.y, 0.), 4.);
       col += rf * fr * mix(wet, 1., puddle * .4) * mix(.55, .95, night) * mix(.35, 1., max(joint, road));
+      // brilho direto da lâmpada no piso úmido
+      vec3 Hv = normalize(Ld + V);
+      col += vec3(1.,.70,.42) * pool * pow(max(dot(N, Hv), 0.), mix(24., 90., puddle)) * mix(.10, .5, puddle);
+      // sombra de contato: prende os pés do personagem na calçada
+      vec2 hd = (vW.xz - hero.xy) / max(hero.z, .01) * vec2(2.7, 5.);
+      col *= 1. - .72 * exp(-dot(hd, hd)) * step(.01, hero.z);
       float fogA = 1. - exp(-dist * dist * fogDensity * fogDensity);
       gl_FragColor = vec4(mix(col, fogColor, fogA) + color * 0., 1.);
     }`,
@@ -121,7 +160,7 @@ const GROUND = {
 
 export type City = { pointer(x: number, y: number): void; pause(v: boolean): void; dispose(): void };
 
-export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; calm: boolean; onReady: () => void; onFail: () => void }): City {
+export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; calm: boolean; /** onde o personagem está na tela */ anchor: () => DOMRect | null; onReady: () => void; onFail: () => void }): City {
   const { night } = opts;
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: "high-performance" });
   const gl = renderer.getContext();
@@ -149,28 +188,44 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   const noise = keep(noiseTexture());
   const fac = facadeTextures(night);
   Object.values(fac).forEach(keep);
+  const grain = keep(grainNormal(noise));
+  const wood = woodTextures();
+  const plate = machineTextures();
+  [...Object.values(wood), ...Object.values(plate)].forEach(keep);
   const mats: Record<Kind, T.Material> = {
     facade: new T.MeshStandardMaterial({
       vertexColors: true, map: fac.map, normalMap: fac.normalMap, normalScale: new T.Vector2(1.1, 1.1),
       roughnessMap: fac.ormMap, metalnessMap: fac.ormMap, roughness: 1, metalness: 1,
       emissiveMap: fac.emissiveMap, emissive: 0xffffff, emissiveIntensity: night ? 1.35 : 0.5, envMapIntensity: night ? 1.5 : 1.1,
     }),
-    paint: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, roughnessMap: noise, bumpMap: noise, bumpScale: 0.6, envMapIntensity: 0.9 }),
-    metal: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.85, envMapIntensity: 1.6 }),
+    paint: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, roughnessMap: noise, normalMap: grain, normalScale: new T.Vector2(0.5, 0.5), envMapIntensity: 0.9 }),
+    wood: new T.MeshStandardMaterial({ vertexColors: true, map: wood.map, normalMap: wood.normalMap, roughnessMap: wood.ormMap, roughness: 1, envMapIntensity: 1 }),
+    machine: new T.MeshStandardMaterial({ vertexColors: true, map: plate.map, normalMap: plate.normalMap, roughnessMap: plate.ormMap, metalnessMap: plate.ormMap, roughness: 1, metalness: 1, envMapIntensity: 1.5 }),
+    metal: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, roughnessMap: noise, metalness: 0.85, normalMap: grain, normalScale: new T.Vector2(0.12, 0.12), envMapIntensity: 1.6 }),
     neon: new T.MeshBasicMaterial({ vertexColors: true }),
   };
   Object.values(mats).forEach(keep);
 
-  /* ---- ambiente refletido nos vidros e metais ---- */
+  /* ---- céu HDR: o mesmo céu procedural (com valores acima de 1) ilumina a
+     cena e aparece refletido nos vidros, metais e no personagem ---- */
+  const skyMat = keep(new T.ShaderMaterial({
+    side: T.BackSide, depthWrite: false, fog: false,
+    uniforms: { noise: { value: noise }, time: { value: 0 }, night: { value: night ? 1 : 0 } },
+    vertexShader: "varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+    fragmentShader: SKY,
+  }));
   {
     const room = new T.Scene();
+    room.add(new T.Mesh(new T.SphereGeometry(60, 24, 16), skyMat));
+    const star = new T.Mesh(new T.SphereGeometry(night ? 2.4 : 1.6, 16, 12), new T.MeshBasicMaterial({ color: night ? new T.Color(5, 4.2, 4.6) : new T.Color(60, 46, 28) }));
+    star.position.set(14, 17, night ? -22 : 16);
+    room.add(star);
     const add = (w: number, h: number, x: number, y: number, z: number, c: number, p: number) => {
       const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(p), side: T.DoubleSide }));
       m.position.set(x, y, z);
       m.lookAt(0, 0, 0);
       room.add(m);
     };
-    room.background = night ? new T.Color(0.045, 0.012, 0.07) : new T.Color(0.55, 0.72, 1);
     if (night) {
       add(5, 9, -8, 2, 6, NEON.pop, 5);
       add(3, 8, 8, 3, 5, NEON.glitch, 3.2);
@@ -190,7 +245,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     room.traverse((o) => {
       if (o instanceof T.Mesh) {
         o.geometry.dispose();
-        o.material.dispose();
+        if (o.material !== skyMat) o.material.dispose();
       }
     });
   }
@@ -204,23 +259,43 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   const rim = new T.DirectionalLight(night ? NEON.pop : 0xffb0c8, night ? 1.5 : 0.35);
   rim.position.set(-30, 6, 4);
   scene.add(rim);
-  if (!night) {
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T.PCFShadowMap;
-    key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
-    Object.assign(key.shadow.camera, { left: -16, right: 16, top: 13, bottom: -9, near: 10, far: 70 });
-    key.shadow.normalBias = 0.05;
-    key.shadow.bias = -0.0008;
+  // sombras suaves (amostras em disco) do sol ou do poste
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  key.castShadow = !night; // à noite quem projeta sombra é o poste
+  key.shadow.mapSize.set(1024, 1024);
+  Object.assign(key.shadow.camera, { left: -14, right: 14, top: 13, bottom: -11, near: 10, far: 70 });
+  key.shadow.normalBias = 0.05;
+  key.shadow.bias = -0.0008;
+  key.shadow.radius = 3.5;
+  const lamp = night ? new T.SpotLight(0xffc48a, 95, 13, 0.78, 0.85, 1.5) : null;
+  if (lamp) {
+    lamp.castShadow = true;
+    lamp.shadow.mapSize.set(1024, 1024);
+    lamp.shadow.camera.near = 0.4;
+    lamp.shadow.radius = 5;
+    lamp.shadow.bias = -0.002;
+    lamp.shadow.normalBias = 0.03;
+    scene.add(lamp, lamp.target);
   }
-  const lampLights = night ? [0, 1].map(() => new T.PointLight(0xffc48a, 26, 9, 1.8)) : [];
-  lampLights.forEach((l) => scene.add(l));
+
+  // torres distantes: já saem desfocadas, então usam um material mais leve
+  const near = mats.facade as T.MeshStandardMaterial;
+  const farMats: Record<Kind, T.Material> = {
+    ...mats,
+    facade: keep(new T.MeshLambertMaterial({ vertexColors: true, map: near.map, emissiveMap: near.emissiveMap, emissive: near.emissive, emissiveIntensity: near.emissiveIntensity })),
+    paint: keep(new T.MeshLambertMaterial({ vertexColors: true })),
+    metal: keep(new T.MeshLambertMaterial({ vertexColors: true })),
+  };
 
   /* ---- fileiras que se repetem ---- */
   const rows: { period: number; copies: T.Group[] }[] = [];
-  const addRow = (g: T.Group, period: number, shadow: boolean) => {
+  // da frente para o fundo: o que está tapado nem chega a ser calculado
+  const addRow = (g: T.Group, period: number, shadow: boolean, far = false) => {
     g.children.forEach((m) => {
-      if (!shadow) m.castShadow = false;
+      if (!shadow) m.castShadow = m.receiveShadow = false;
+      m.renderOrder = rows.length * 2;
+      if (far) m.layers.set(1); // o espelho do chão não precisa das torres distantes
       keep((m as T.Mesh).geometry);
     });
     const copies = [g, g.clone(), g.clone()];
@@ -228,20 +303,14 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     rows.push({ period, copies });
   };
   addRow(buildStreet(night).build(mats), STREET, true);
-  addRow(buildRow(21, 32, -17.4, 2, night, 2, 5, 3.2, 5).build(mats), 32, true);
-  addRow(buildRow(7, 36, -31, 1, night, 5, 10, 3, 5.4).build(mats), 36, false);
-  addRow(buildRow(58, 52, -54, 0, night, 9, 19, 3.6, 6.4).build(mats), 52, false);
+  addRow(buildRow(21, 32, -17.4, 2, night, 2, 5, 3.2, 5).build(mats), 32, !night); // à noite, longe da luz do poste
+  addRow(buildRow(7, 36, -31, 1, night, 5, 10, 3, 5.4).build(farMats), 36, false, true);
+  addRow(buildRow(58, 52, -54, 0, night, 9, 19, 3.6, 6.4).build(farMats), 52, false, true);
 
   /* ---- céu ---- */
-  const skyMat = keep(new T.ShaderMaterial({
-    side: T.BackSide, depthWrite: false, fog: false,
-    uniforms: { noise: { value: noise }, time: { value: 0 }, night: { value: night ? 1 : 0 } },
-    vertexShader: "varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-    fragmentShader: SKY,
-  }));
   const sky = new T.Mesh(keep(new T.SphereGeometry(190, 32, 20)), skyMat);
   sky.position.y = -2;
-  sky.renderOrder = -2;
+  sky.renderOrder = 20; // por último: só pinta o que sobrou descoberto
   scene.add(sky);
 
   /* ---- lua / sol ---- */
@@ -253,6 +322,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   } else {
     orb = new T.Mesh(orbGeo, keep(new T.MeshBasicMaterial({ color: new T.Color(9, 6.4, 2.6), fog: false })));
   }
+  orb.renderOrder = 19;
   scene.add(orb);
 
   /* ---- chão com reflexo ---- */
@@ -261,9 +331,14 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   ground.position.set(0, 0, -63);
   const gu = (ground.material as T.ShaderMaterial).uniforms;
   gu.noise.value = noise;
+  gu.grain.value = grain;
+  gu.sunDir.value.copy(sunDir).normalize();
   gu.night.value = night ? 1 : 0;
   gu.fogColor.value = fogColor;
   gu.fogDensity.value = fogDensity;
+  (ground.material as T.ShaderMaterial).lights = true; // recebe as sombras
+  ground.receiveShadow = true;
+  ground.renderOrder = 1;
   scene.add(ground);
   let frame = 0;
   let paused = false;
@@ -288,8 +363,10 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
         void main(){
           float h = clamp(vP.y / ${H.toFixed(2)} + .5, 0., 1.);
           float edge = pow(abs(dot(normalize(vN), normalize(vV))), 2.2);
+          float g = dot(normalize(vV), vec3(0., 1., 0.)); // espalhamento (Henyey-Greenstein) da luz que desce
+          float phase = .75 / pow(1.36 + 1.2 * g, 1.5) + .45;
           float dust = .55 + .9 * texture2D(noise, vec2(vP.x * .22 + time * .012, vP.y * .16 - time * .02)).r;
-          gl_FragColor = vec4(vec3(1.,.70,.40) * edge * dust * (pow(h, 2.4) * .62 + h * .09), 1.);
+          gl_FragColor = vec4(vec3(1.,.70,.40) * edge * dust * phase * (pow(h, 2.4) * .62 + h * .09), 1.);
         }`,
     }));
     for (let i = 0; i < 3; i++) {
@@ -342,11 +419,113 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     return { m, list: Array.from({ length: 7 }, () => ({ x: rnd(), y: rnd(), z: -(5.4 + rnd() * 9), s: 0.05 + rnd() * 0.07, v: 0.25 + rnd() * 0.35, r: rnd() * 6 })) };
   });
 
+  /* ---- personagem ---- */
+  const FRAMES = 4;
+  const hero = new T.Mesh(keep(new T.PlaneGeometry(1, 1)));
+  hero.visible = false;
+  hero.castShadow = true;
+  hero.frustumCulled = false;
+  scene.add(hero);
+  // cópia desenhada direto na tela, sempre em resolução nativa (camada 2):
+  // a qualidade automática mexe só na cidade, nunca no personagem
+  const star = new T.Mesh(hero.geometry);
+  star.visible = star.frustumCulled = false;
+  star.layers.set(2);
+  scene.add(star);
+  scene.traverse((o) => {
+    if ((o as T.Light).isLight) o.layers.enable(2);
+  });
+  let sheets: T.Texture[] = [];
+  let heroZ = 6.5;
+  const loader = new T.TextureLoader();
+  const heroReady = Promise.all(["cor", "normal", "orm"].map((n) => loader.loadAsync(`/assets/personagem-${n}.webp`))).then((maps) => {
+    maps.forEach((m) => {
+      keep(m);
+      m.repeat.set(1, 1 / FRAMES);
+      m.anisotropy = 4;
+    });
+    sheets = maps;
+    const [map, normalMap, orm] = maps;
+    map.colorSpace = T.SRGBColorSpace;
+    const mat = keep(new T.MeshStandardMaterial({
+      map, normalMap, normalScale: new T.Vector2(0.95, 0.95), aoMap: orm, aoMapIntensity: 1.1, roughnessMap: orm, metalnessMap: orm,
+      roughness: 1, metalness: 1, transparent: true, alphaTest: 0.3, envMapIntensity: night ? 1.5 : 1, fog: false,
+    }));
+    const relight = (s: T.WebGLProgramParametersWithUniforms) => {
+      s.uniforms.uNight = { value: night ? 1 : 0 };
+      s.fragmentShader = s.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform float uNight;")
+        .replace("#include <emissivemap_fragment>", /* glsl */ `
+          vec2 luv = vec2(vMapUv.x, fract(vMapUv.y * ${FRAMES.toFixed(1)}));
+          // luz de contorno: rosa à esquerda, ciano à direita (a assinatura do site)
+          float eL = 1. - texture2D(map, vMapUv + vec2(-.018, .0012)).a;
+          float eR = 1. - texture2D(map, vMapUv + vec2(.016, .0012)).a;
+          totalEmissiveRadiance += (diffuseColor.rgb + .12) * mix(vec3(1.5,1.1,.7) * eL, vec3(2.6,.25,1.3) * eL + vec3(.15,1.3,1.7) * eR, uNight);
+          // a tela do tablet ilumina o rosto e as mãos
+          vec2 gq = (luv - vec2(.70, .56)) * vec2(1., 1.64);
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(.10,.62,.85) * exp(-dot(gq, gq) * 14.) * mix(.18, .75, uNight);
+          // luz suave de cinema (rebatedor): revela os cachos e as dobras da roupa
+          float wrap = .5 + .5 * dot(normal, normalize(vec3(.42, .62, .66)));
+          totalEmissiveRadiance += (diffuseColor.rgb + .006) * wrap * wrap * texture2D(aoMap, vAoMapUv).r * mix(vec3(.30,.28,.25), vec3(.62,.50,.56), uNight);
+        `);
+    };
+    mat.onBeforeCompile = relight;
+    const sharp = keep(mat.clone());
+    sharp.alphaTest = 0;
+    sharp.depthTest = sharp.depthWrite = false;
+    sharp.customProgramCacheKey = () => "sharp";
+    sharp.onBeforeCompile = (s) => {
+      relight(s);
+      s.uniforms.uBloom = { value: post.bloom };
+      s.uniforms.uSize = { value: screen };
+      s.fragmentShader = s.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform sampler2D uBloom;\nuniform vec2 uSize;\n" + GRADE)
+        .replace("#include <tonemapping_fragment>", "gl_FragColor.rgb = srgb(grade(min(gl_FragColor.rgb, vec3(30.)) + texture2D(uBloom, gl_FragCoord.xy / uSize).rgb * mix(.03, .08, uNight), uNight));")
+        .replace("#include <colorspace_fragment>", "");
+    };
+    hero.material = mat;
+    star.material = sharp;
+    hero.visible = star.visible = true;
+  });
+  const screen = new T.Vector2(1, 1);
+  const ray = new T.Vector3();
+  const onPlane = (nx: number, ny: number, out: T.Vector3) => {
+    ray.set(nx, ny, 0.5).unproject(camera).sub(camera.position);
+    return out.copy(camera.position).addScaledVector(ray, (-heroZ - camera.position.z) / ray.z);
+  };
+  const lo = new T.Vector3();
+  const hi = new T.Vector3();
+  const placeHero = () => {
+    const a = opts.anchor();
+    if (!a || !a.width) return;
+    const c = canvas.getBoundingClientRect();
+    const x0 = (a.left - c.left) / c.width;
+    const x1 = (a.right - c.left) / c.width;
+    const y0 = 1 - (a.bottom - c.top) / c.height;
+    const y1 = 1 - (a.top - c.top) / c.height;
+    // distância em que os pés tocam o chão (com limites para telas em pé)
+    ray.set(0, y0 * 2 - 1, 0.5).unproject(camera).sub(camera.position);
+    const want = ray.y < 0 ? (camera.position.y / -ray.y) * -ray.z : 7.4;
+    heroZ += (Math.min(7.4, Math.max(5, want)) - heroZ) * (frame ? 0.1 : 1);
+    onPlane(x0 * 2 - 1, y0 * 2 - 1, lo);
+    onPlane(x1 * 2 - 1, y1 * 2 - 1, hi);
+    hero.position.set((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, -heroZ);
+    hero.scale.set(hi.x - lo.x, hi.y - lo.y, 1);
+    star.position.copy(hero.position);
+    star.scale.copy(hero.scale);
+    gu.hero.value.set(hero.position.x, -heroZ, hero.scale.x);
+    const k = Math.floor(time / (opts.calm ? 0.36 : 0.18)) % FRAMES;
+    sheets.forEach((m) => m.offset.set(0, 1 - (k + 1) / FRAMES));
+    post.uniforms.hero.value.set(x0, y0, x1, y1);
+    post.uniforms.heroZ.value = heroZ;
+  };
+
   camera.layers.enable(1);
   const post = keep(createPost(renderer, night));
 
   /* ---- tamanho e qualidade ---- */
-  let quality = Math.min(window.devicePixelRatio || 1, 1.5);
+  const native = Math.min(window.devicePixelRatio || 1, 1.5);
+  let quality = native;
   let W = 1;
   let H = 1;
   const v = new T.Vector3();
@@ -366,12 +545,13 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     H = canvas.clientHeight || 1;
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(quality);
+    renderer.setPixelRatio(native);
     renderer.setSize(W, H, false);
     const w = Math.max(2, Math.round(W * quality));
     const h = Math.max(2, Math.round(H * quality));
-    post.resize(w, h);
-    ground.getRenderTarget().setSize(Math.max(2, w >> 1), Math.max(2, h >> 1));
+    renderer.getDrawingBufferSize(screen);
+    post.resize(w, h, quality / native);
+    ground.getRenderTarget().setSize(Math.max(2, Math.round(w * 0.45)), Math.max(2, Math.round(h * 0.45)));
     placeOrb();
   };
   const ro = new ResizeObserver(() => {
@@ -382,12 +562,15 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   ro.observe(canvas);
   resize();
   ground.getReflectionCamera(camera).layers.set(0);
+  // sombras: refeitas nos quadros em que o espelho descansa
+  renderer.shadowMap.autoUpdate = false;
 
   /* ---- laço ---- */
   let px = 0;
   let py = 0;
   let cx = 0;
   let cy = 0;
+  let camX = 0;
   let scroll = 0;
   let time = 0;
   let last = 0;
@@ -414,7 +597,12 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     });
     const sx = -(scroll % STREET) + LAMP_X + LAMP.dx;
     cones.forEach((c, i) => (c.position.x = sx + (i - 1) * STREET));
-    lampLights.forEach((l, i) => l.position.set(sx + i * STREET - (sx > 4 ? STREET : 0), LAMP.y - 0.25, LAMP.z + 0.25));
+    const lampX = sx < -STREET / 2 ? sx + STREET : sx;
+    gu.lampX.value = lampX;
+    if (lamp) {
+      lamp.position.set(lampX, LAMP.y - 0.1, LAMP.z + 0.5);
+      lamp.target.position.set(lampX, 0, LAMP.z + 1.3);
+    }
 
     gu.scroll.value = scroll;
     skyMat.uniforms.time.value = time;
@@ -438,14 +626,30 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     });
 
     camera.updateMatrixWorld();
+    placeHero();
+    // obturador aberto por ~1/16 s: rastro curto, de cinema
+    const shutter = dt > 0 ? 0.06 : 0;
+    const camV = dt > 0 ? ((camera.position.x - camX) / dt) * 0.5 : 0;
+    camX = camera.position.x;
+    post.uniforms.move.value.set(SPEED * (opts.calm ? 0.35 : 1) * shutter, camV * shutter);
+    post.uniforms.th.value = Math.tan((FOV * Math.PI) / 360);
     v.copy(orb.position).project(camera);
     post.uniforms.sun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5);
     post.uniforms.near.value = camera.near;
     post.uniforms.far.value = camera.far;
     post.uniforms.time.value = time % 10;
+    renderer.shadowMap.needsUpdate = frame < 2 || frame % 2 === 1 || paused;
     renderer.setRenderTarget(post.main);
     renderer.render(scene, camera);
     post.render();
+    // personagem por cima, nítido, com a mesma luz e a mesma correção de cor
+    const mask = camera.layers.mask;
+    camera.layers.set(2);
+    renderer.autoClear = false;
+    renderer.setRenderTarget(null);
+    renderer.render(scene, camera);
+    renderer.autoClear = true;
+    camera.layers.mask = mask;
     frame++;
   };
 
@@ -457,11 +661,13 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     draw(Math.min(ms, 60) / 1000);
     if (frame === 1) opts.onReady();
     // qualidade automática (ignora a partida e trancos isolados)
-    if (frame > 20 && ms < 250) {
+    if (frame > 8 && ms < 400) {
       slow += ms;
-      if (++count === 40) {
-        if (slow / 40 > 31 && quality > 0.6) {
-          quality = Math.max(0.6, quality * 0.85);
+      // decide a cada ~0,9 s; quanto mais lento, maior o corte
+      if (++count >= 8 && slow > 900) {
+        const avg = slow / count;
+        if (avg > 31 && quality > 0.55) {
+          quality = Math.max(0.55, quality * Math.min(0.88, Math.max(0.7, Math.sqrt(28 / avg))));
           resize();
         }
         slow = count = 0;
@@ -477,9 +683,17 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   canvas.addEventListener("webglcontextlost", lost);
   // compila os shaders em segundo plano: a página continua respondendo
   let ready = false;
-  renderer.setRenderTarget(post.main);
-  const compiled = renderer.compileAsync(scene, camera);
-  renderer.setRenderTarget(null);
+  const compiled = heroReady.then(() => {
+    if (dead) return;
+    // o personagem nítido vai direto para a tela: compila à parte
+    scene.remove(star);
+    renderer.setRenderTarget(post.main);
+    const city = renderer.compileAsync(scene, camera);
+    renderer.setRenderTarget(null);
+    const person = renderer.compileAsync(star, camera, scene);
+    scene.add(star);
+    return Promise.all([city, person, post.warm()]);
+  });
   compiled.then(() => {
     if (dead) return;
     ready = true;

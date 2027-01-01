@@ -128,8 +128,11 @@ function Street() {
 }
 
 /* ---------------- Personagem ----------------
-   Folha de sprites (public/assets/personagem.webp): 4 quadros da caminhada
-   (771×1266 cada, empilhados na vertical, fundo transparente).
+   Folha de sprites (public/assets/personagem-3d.webp): 4 quadros da caminhada
+   (512×840 cada, empilhados na vertical, fundo transparente), já com relevo,
+   oclusão e luz de contorno aplicados sobre o desenho original
+   (personagem.webp). Com o 3D ligado, esta imagem só marca o lugar: quem
+   aparece é o personagem dentro da cena (city/engine.ts).
    A janela mostra um quadro só; a folha sobe um quadro por vez no ritmo do vídeo
    (0,18 s por quadro).
 
@@ -175,7 +178,7 @@ function Character() {
     <div className="vn-sprite h-full w-full">
       <SpriteRetouch />
       {/* eslint-disable-next-line @next/next/no-img-element -- folha de sprites: o next/image não deve recortar/otimizar */}
-      <img src="/assets/personagem.webp" alt="" width={771} height={5064} className="vn-sprite-sheet" draggable={false} decoding="async" />
+      <img src="/assets/personagem-3d.webp" alt="" width={512} height={3360} className="vn-sprite-sheet" draggable={false} decoding="async" />
     </div>
   );
 }

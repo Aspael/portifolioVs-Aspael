@@ -28,6 +28,7 @@ export function City3D({ night, paused, onStatus }: { night: boolean; paused: bo
         if (gone) return;
         city.current = createCity(canvas, {
           night,
+          anchor: () => el.closest(".vn")?.querySelector(".vn-char-talk")?.getBoundingClientRect() ?? null,
           calm: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
           onReady: () => {
             canvas.dataset.on = "true";

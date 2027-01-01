@@ -3,15 +3,18 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { BAYS, seeded } from "./textures";
 
 /* Geometria procedural: cada trecho da rua é montado peça a peça e fundido em
-   uma malha por material (poucas chamadas de desenho, leve para a GPU). */
+   uma malha por material. O que se repete (caixas, barras da grade, folhas,
+   latas...) usa instanciamento: a GPU guarda uma peça só e a desenha centenas
+   de vezes, mudando posição, escala e cor. */
 
-export type Kind = "facade" | "paint" | "metal" | "neon";
+export type Kind = "facade" | "paint" | "metal" | "neon" | "wood" | "machine";
 type Vec = [number, number, number];
 
 export const NEON = { pop: 0xff2f8e, acid: 0xffd21a, glitch: 0x19e6ff, blood: 0xe3002b, warm: 0xffc070 };
 
 export class Bag {
-  private parts: Record<Kind, T.BufferGeometry[]> = { facade: [], paint: [], metal: [], neon: [] };
+  private parts: Record<Kind, T.BufferGeometry[]> = { facade: [], paint: [], metal: [], neon: [], wood: [], machine: [] };
+  private inst = new Map<string, { kind: Kind; geo: T.BufferGeometry; list: { m: T.Matrix4; c: T.Color }[] }>();
 
   add(kind: Kind, geo: T.BufferGeometry, pos: Vec, color: number, rot: Vec = [0, 0, 0], power = 1) {
     if (rot[0]) geo.rotateX(rot[0]);
@@ -25,8 +28,28 @@ export class Bag {
     geo.setAttribute("color", new T.BufferAttribute(a, 3));
     this.parts[kind].push(geo);
   }
+  /** Mais uma cópia da peça `key` (a geometria só é criada na primeira vez) */
+  many(key: string, kind: Kind, make: () => T.BufferGeometry, pos: Vec, color: number, rot: Vec = [0, 0, 0], scale: Vec = [1, 1, 1], power = 1) {
+    let e = this.inst.get(key);
+    if (!e) this.inst.set(key, (e = { kind, geo: make(), list: [] }));
+    const m = new T.Matrix4().compose(new T.Vector3(...pos), new T.Quaternion().setFromEuler(new T.Euler(...rot, "ZYX")), new T.Vector3(...scale));
+    e.list.push({ m, c: new T.Color(color).multiplyScalar(power) });
+  }
   box(kind: Kind, w: number, h: number, d: number, pos: Vec, color: number, rot?: Vec, power?: number) {
-    this.add(kind, new T.BoxGeometry(w, h, d), pos, color, rot, power);
+    if (kind === "wood" || kind === "machine") {
+      // peças texturizadas: UV na escala do mundo, para a textura não esticar
+      const g = new T.BoxGeometry(w, h, d);
+      const uv = g.attributes.uv as T.BufferAttribute;
+      const k = kind === "wood" ? 0.9 : 0.98;
+      const off = pos[1] * 3.7 + pos[2] * 5.1;
+      const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+      for (let i = 0; i < 24; i++) {
+        const [a, b] = dims[i >> 2];
+        if (kind === "wood") uv.setXY(i, uv.getX(i) * a * k + off, uv.getY(i) * b * k + off * 0.7);
+        else uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(a * k)), uv.getY(i) * Math.max(1, Math.round(b * k)));
+      }
+      this.add(kind, g, pos, color, rot, power);
+    } else this.many("box-" + kind, kind, () => new T.BoxGeometry(1, 1, 1), pos, color, rot, [w, h, d], power);
   }
   cyl(kind: Kind, a: number, b: number, h: number, pos: Vec, color: number, rot?: Vec, power?: number, seg = 14) {
     this.add(kind, new T.CylinderGeometry(a, b, h, seg), pos, color, rot, power);
@@ -36,6 +59,17 @@ export class Bag {
   }
   build(mats: Record<Kind, T.Material>) {
     const g = new T.Group();
+    for (const { kind, geo, list } of this.inst.values()) {
+      const white = new Float32Array(geo.attributes.position.count * 3).fill(1);
+      geo.setAttribute("color", new T.BufferAttribute(white, 3));
+      const m = new T.InstancedMesh(geo, mats[kind], list.length);
+      list.forEach((x, i) => {
+        m.setMatrixAt(i, x.m);
+        m.setColorAt(i, x.c);
+      });
+      m.castShadow = m.receiveShadow = kind !== "neon";
+      g.add(m);
+    }
     for (const k of Object.keys(this.parts) as Kind[]) {
       const list = this.parts[k];
       if (!list.length) continue;
@@ -215,7 +249,7 @@ export function buildStreet(night: boolean) {
   for (let i = 0; i < 16; i++) b.box("paint", 0.985, 0.13, 0.26, [i + 0.5, 0.045, -9.35], i % 2 ? 0xe8e0d6 : 0xd01f6c);
   for (let i = 0; i < 8; i++) b.box("paint", 1.98, 0.13, 0.26, [i * 2 + 1, 0.045, -15.6], 0x8d8498);
   // grade
-  for (let i = 0; i < 32; i++) b.cyl("metal", 0.022, 0.022, 0.72, [i * 0.5 + 0.25, 0.44, -9.05], 0x6b6276, undefined, 1, 6);
+  for (let i = 0; i < 32; i++) b.many("bar", "metal", () => new T.CylinderGeometry(0.022, 0.022, 0.72, 8), [i * 0.5 + 0.25, 0.44, -9.05], 0x6b6276);
   for (const y of [0.16, 0.8]) b.cyl("metal", 0.035, 0.035, STREET, [STREET / 2, y, -9.05], y > 0.5 ? 0xd01f6c : 0x6b6276, [0, 0, Math.PI / 2], 1, 8);
   for (let i = 0; i < 4; i++) {
     b.cyl("metal", 0.07, 0.085, 1, [i * 4 + 2, 0.5, -9.05], 0x3c3547);
@@ -230,19 +264,8 @@ export function buildStreet(night: boolean) {
   b.add("metal", new T.LatheGeometry([[0, 0.3], [0.08, 0.28], [0.13, 0.18], [0.34, 0], [0.31, 0], [0.1, 0.15]].map((p) => new T.Vector2(p[0], p[1])), 28), [x + LAMP.dx, LAMP.y, z], 0xd01f6c);
   b.ball("neon", 0.17, [x + LAMP.dx, LAMP.y + 0.04, z], 0xffd9a0, night ? 11 : 1, 0.7);
   // máquina de bebidas
-  const v = 10.4;
-  b.box("paint", 1.02, 2, 0.75, [v, 1.04, z + 0.05], 0xe0246f);
-  b.box("paint", 1.08, 0.1, 0.8, [v, 2.08, z + 0.05], 0xf6f1e7);
-  b.box("metal", 0.98, 0.1, 0.7, [v, 0.05, z + 0.05], 0x201b27);
-  b.box("neon", 0.74, 1.08, 0.02, [v - 0.08, 1.38, z + 0.43], 0xbdefff, undefined, night ? 1.5 : 0.7);
-  const cans = [NEON.blood, NEON.acid, 0x1590c8, 0x2a3a8c, NEON.pop];
-  for (let j = 0; j < 3; j++) {
-    b.box("metal", 0.76, 0.03, 0.12, [v - 0.08, 0.93 + j * 0.34, z + 0.49], 0xc9c4d0);
-    for (let i = 0; i < 5; i++) b.cyl("metal", 0.055, 0.055, 0.2, [v - 0.37 + i * 0.145, 1.05 + j * 0.34, z + 0.49], cans[(i + j * 2) % 5], undefined, 1, 12);
-  }
-  b.box("metal", 0.6, 0.2, 0.05, [v - 0.08, 0.42, z + 0.43], 0x17131d);
-  b.box("metal", 0.11, 0.3, 0.05, [v + 0.4, 1.4, z + 0.44], 0x17131d);
-  b.ball("neon", 0.025, [v + 0.4, 1.12, z + 0.45], NEON.acid, night ? 6 : 2);
+  vending(b, 10.35, z, 0xe0246f, 0xbdefff, night, 0);
+  vending(b, 11.55, z, 0x1f8fb8, 0xfff0c8, night, 2);
   // vaso com folhagem
   const p = 7.9;
   b.add("paint", new T.LatheGeometry([[0, 0], [0.24, 0], [0.34, 0.5], [0.38, 0.5], [0.38, 0.6], [0.32, 0.6], [0.3, 0.5], [0, 0.5]].map((q) => new T.Vector2(q[0], q[1])), 24), [p, 0, z], 0xe0a81c);
@@ -251,14 +274,13 @@ export function buildStreet(night: boolean) {
     const a = r() * 6.283;
     const e = r() * 1.9 - 0.4;
     const l = 0.2 + Math.sqrt(r()) * 0.24;
-    const g = new T.SphereGeometry(0.055, 6, 4).scale(1, 0.4, 1.8);
-    b.add("paint", g, [p + Math.cos(a) * Math.cos(e) * l, 0.9 + Math.sin(e) * l * 1.05, z + Math.sin(a) * Math.cos(e) * l], [0x1f7a4d, 0x2c9a5c, 0x176042][i % 3], [r() * 2, a, r()]);
+    b.many("leaf", "paint", () => new T.SphereGeometry(0.055, 6, 4).scale(1, 0.4, 1.8), [p + Math.cos(a) * Math.cos(e) * l, 0.9 + Math.sin(e) * l * 1.05, z + Math.sin(a) * Math.cos(e) * l], [0x1f7a4d, 0x2c9a5c, 0x176042][i % 3], [r() * 2, a, r()]);
   }
   for (let i = 0; i < 7; i++) b.ball("paint", 0.045, [p + (r() - 0.5) * 0.55, 0.8 + r() * 0.4, z + 0.36], 0xff5aa5);
   // banco
   const s = 14;
-  for (let i = 0; i < 4; i++) b.box("paint", 1.7, 0.05, 0.1, [s, 0.46, z - 0.06 + i * 0.13], 0x9a5a3a);
-  for (let i = 0; i < 3; i++) b.box("paint", 1.7, 0.1, 0.04, [s, 0.62 + i * 0.14, z - 0.14 - i * 0.02], 0x9a5a3a);
+  for (let i = 0; i < 4; i++) b.box("wood", 1.7, 0.05, 0.1, [s, 0.46, z - 0.06 + i * 0.13], 0xb5673a);
+  for (let i = 0; i < 3; i++) b.box("wood", 1.7, 0.1, 0.04, [s, 0.62 + i * 0.14, z - 0.14 - i * 0.02], 0xb5673a);
   for (const q of [-0.7, 0.7]) {
     b.box("metal", 0.07, 0.95, 0.07, [s + q, 0.46, z - 0.18], 0x2b2633);
     b.box("metal", 0.07, 0.44, 0.4, [s + q, 0.22, z + 0.12], 0x2b2633);
@@ -268,4 +290,22 @@ export function buildStreet(night: boolean) {
   b.add("paint", new T.LatheGeometry([[0, 0], [0.17, 0], [0.17, 0.07], [0.11, 0.1], [0.11, 0.5], [0.14, 0.52], [0.13, 0.6], [0.06, 0.7], [0, 0.72]].map((q) => new T.Vector2(q[0], q[1])), 20), [h, 0, z], 0xd3122f);
   b.cyl("metal", 0.06, 0.06, 0.36, [h, 0.38, z], 0xe0a81c, [0, 0, Math.PI / 2]);
   return b;
+}
+
+/** Máquina de bebidas: lataria rebitada, vitrine acesa, latas e painel */
+function vending(b: Bag, v: number, z: number, body: number, glow: number, night: boolean, shift: number) {
+  b.box("machine", 1.02, 2, 0.75, [v, 1.04, z + 0.05], body);
+  b.box("machine", 1.08, 0.1, 0.8, [v, 2.08, z + 0.05], 0xf6f1e7);
+  b.box("metal", 0.98, 0.1, 0.7, [v, 0.05, z + 0.05], 0x201b27);
+  b.box("metal", 0.82, 1.16, 0.03, [v - 0.08, 1.38, z + 0.43], 0x2b2633);
+  b.box("neon", 0.74, 1.08, 0.02, [v - 0.08, 1.38, z + 0.445], glow, undefined, night ? 1.3 : 0.7);
+  const cans = [NEON.blood, NEON.acid, 0x1590c8, 0x2a3a8c, NEON.pop];
+  for (let j = 0; j < 3; j++) {
+    b.box("metal", 0.76, 0.03, 0.12, [v - 0.08, 0.93 + j * 0.34, z + 0.5], 0xc9c4d0);
+    for (let i = 0; i < 5; i++) b.many("can", "metal", () => new T.CylinderGeometry(0.055, 0.055, 0.2, 14), [v - 0.37 + i * 0.145, 1.05 + j * 0.34, z + 0.5], cans[(i + j * 2 + shift) % 5]);
+  }
+  b.box("metal", 0.6, 0.2, 0.05, [v - 0.08, 0.42, z + 0.43], 0x17131d);
+  b.box("metal", 0.11, 0.3, 0.05, [v + 0.4, 1.4, z + 0.44], 0x17131d);
+  b.box("neon", 0.07, 0.05, 0.01, [v + 0.4, 1.48, z + 0.47], NEON.glitch, undefined, night ? 4 : 1);
+  b.ball("neon", 0.025, [v + 0.4, 1.12, z + 0.45], NEON.acid, night ? 6 : 2);
 }

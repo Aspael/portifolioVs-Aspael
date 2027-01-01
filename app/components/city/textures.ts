@@ -218,3 +218,136 @@ export function moonTexture() {
   }
   return toTexture(c, true);
 }
+
+/** Mapa de normais do ruído: grão fino para concreto, asfalto e pintura */
+export function grainNormal(noise: T.DataTexture, strength = 5) {
+  const size = noise.image.width;
+  const src = noise.image.data as Uint8Array;
+  const h = (x: number, y: number) => {
+    const i = (((y + size) % size) * size + ((x + size) % size)) * 4;
+    return (src[i + 2] * 0.7 + src[i + 1] * 0.3) / 255;
+  };
+  const out = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const dx = (h(x - 1, y) - h(x + 1, y)) * strength;
+      const dy = (h(x, y - 1) - h(x, y + 1)) * strength;
+      const l = 1 / Math.hypot(dx, dy, 1);
+      out.set([(dx * l * 0.5 + 0.5) * 255, (dy * l * 0.5 + 0.5) * 255, (l * 0.5 + 0.5) * 255, 255], (y * size + x) * 4);
+    }
+  const tex = new T.DataTexture(out, size, size);
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.magFilter = T.LinearFilter;
+  tex.minFilter = T.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Madeira do banco: veios, nós e verniz gasto */
+export function woodTextures(size = 256) {
+  const r = seeded(71);
+  const [cC, col] = canvas(size, size);
+  const [, hei] = canvas(size, size);
+  const [cR, orm] = canvas(size, size);
+  col.fillStyle = "#c9b8a4";
+  col.fillRect(0, 0, size, size);
+  hei.fillStyle = "#909090";
+  hei.fillRect(0, 0, size, size);
+  orm.fillStyle = "rgb(255,120,0)";
+  orm.fillRect(0, 0, size, size);
+  for (let i = 0; i < 90; i++) {
+    const y = r() * size;
+    const a = 1 + r() * 5;
+    const f = 1 + ((r() * 2) | 0);
+    const ph = r() * 6;
+    const dark = r();
+    for (const [g, c] of [[col, `rgba(${70 + dark * 40},${42 + dark * 24},${26},${0.18 + r() * 0.35})`], [hei, `rgba(20,20,20,${0.25 + r() * 0.4})`], [orm, "rgba(255,205,0,.4)"]] as const) {
+      g.strokeStyle = c;
+      g.lineWidth = 0.6 + dark * 1.8;
+      for (const o of [-size, 0, size]) {
+        g.beginPath();
+        for (let x = 0; x <= size; x += 8) g.lineTo(x, y + o + Math.sin((x / size) * Math.PI * 2 * f + ph) * a);
+        g.stroke();
+      }
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    const x = 30 + r() * (size - 60);
+    const y = 30 + r() * (size - 60);
+    for (let k = 5; k > 0; k--) {
+      col.strokeStyle = hei.strokeStyle = "rgba(48,28,18,.45)";
+      col.beginPath();
+      col.ellipse(x, y, k * 3.4, k * 1.7, 0, 0, 7);
+      col.stroke();
+      hei.beginPath();
+      hei.ellipse(x, y, k * 3.4, k * 1.7, 0, 0, 7);
+      hei.stroke();
+    }
+  }
+  return { map: toTexture(cC, true), normalMap: normalFrom(hei, size, 2.4), ormMap: toTexture(cR, false) };
+}
+
+/** Lataria das máquinas: chapas com frisos, rebites, riscos e desgaste */
+export function machineTextures(size = 256) {
+  const r = seeded(72);
+  const [cC, col] = canvas(size, size);
+  const [, hei] = canvas(size, size);
+  const [cR, orm] = canvas(size, size);
+  col.fillStyle = "#e9e6ea";
+  col.fillRect(0, 0, size, size);
+  hei.fillStyle = "#a0a0a0";
+  hei.fillRect(0, 0, size, size);
+  orm.fillStyle = "rgb(255,72,95)";
+  orm.fillRect(0, 0, size, size);
+  // frisos estampados
+  for (let x = 32; x < size - 24; x += 32) {
+    const g = hei.createLinearGradient(x - 7, 0, x + 7, 0);
+    g.addColorStop(0, "#a0a0a0");
+    g.addColorStop(0.5, "#f0f0f0");
+    g.addColorStop(1, "#a0a0a0");
+    hei.fillStyle = g;
+    hei.fillRect(x - 7, 34, 14, size - 68);
+  }
+  // emenda da chapa e rebites
+  for (const c of [hei, col]) {
+    c.strokeStyle = c === hei ? "#202020" : "rgba(40,30,46,.55)";
+    c.lineWidth = 3;
+    c.strokeRect(5, 5, size - 10, size - 10);
+  }
+  for (let i = 0; i < 8; i++)
+    for (const [x, y] of [[18 + i * 31.4, 18], [18 + i * 31.4, size - 18], [18, 18 + i * 31.4], [size - 18, 18 + i * 31.4]]) {
+      const g = hei.createRadialGradient(x, y, 0, x, y, 5);
+      g.addColorStop(0, "#fff");
+      g.addColorStop(1, "#8a8a8a");
+      hei.fillStyle = g;
+      hei.beginPath();
+      hei.arc(x, y, 5, 0, 7);
+      hei.fill();
+    }
+  // riscos e sujeira escorrida
+  for (let i = 0; i < 46; i++) {
+    const x = r() * size;
+    const y = r() * size;
+    const l = 6 + r() * 34;
+    const a = r() * 6.28;
+    for (const [c, s] of [[col, "rgba(255,255,255,.4)"], [hei, "rgba(40,40,40,.5)"], [orm, "rgba(255,160,255,.8)"]] as const) {
+      c.strokeStyle = s;
+      c.lineWidth = 0.7;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      c.stroke();
+    }
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = r() * size;
+    const l = 30 + r() * 110;
+    const g = col.createLinearGradient(0, size - l, 0, size);
+    g.addColorStop(0, "rgba(60,36,40,0)");
+    g.addColorStop(1, "rgba(60,36,40,.34)");
+    col.fillStyle = g;
+    col.fillRect(x, size - l, 2 + r() * 7, l);
+  }
+  return { map: toTexture(cC, true), normalMap: normalFrom(hei, size, 1.8), ormMap: toTexture(cR, false) };
+}
