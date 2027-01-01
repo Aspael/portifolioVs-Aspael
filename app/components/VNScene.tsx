@@ -5,6 +5,7 @@ import { useLang } from "./LanguageProvider";
 import type { Lang } from "../data";
 import type { Tab } from "./Handbook";
 import { Art3D, type Art } from "./Art3D";
+import { City3D } from "./City3D";
 
 /* ============================================================
    Cena de visual novel da seção inicial.
@@ -12,7 +13,11 @@ import { Art3D, type Art } from "./Art3D";
    Camadas (de trás para frente), cada uma com sua profundidade
    para o parallax do mouse:
      céu (estrelas / nuvens e pássaros) → lua ou sol → cidade distante
-     → cidade próxima + letreiros → rua → partículas → personagem → efeitos
+     → cidade próxima → rua → partículas → personagem → efeitos
+
+   O cenário é 3D em tempo real (City3D + pasta city/). As camadas em PNG
+   abaixo aparecem até ele carregar e ficam como reserva nos aparelhos sem
+   WebGL.
 
    O personagem caminha sem sair do lugar; quem anda é o cenário: cidades
    e rua deslizam para a esquerda, cada uma numa velocidade (as de trás mais
@@ -223,11 +228,13 @@ function useManausClock(lang: Lang) {
 const emotes: Record<number, Art> = { 0: "emote-0", 3: "emote-1", 4: "emote-2" };
 const holoIcons: Art[] = ["chip", "robot", "db"];
 
-export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talking: boolean; onOpenHandbook: (tab?: Tab) => void }) {
+export function VNScene({ beat, talking, covered, onOpenHandbook }: { beat: number; talking: boolean; /** tablet aberto por cima da cena */ covered: boolean; onOpenHandbook: (tab?: Tab) => void }) {
   const { t, lang } = useLang();
   const root = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
   const { time, night } = useManausClock(lang);
+  // Cenário 3D no ar? (false = mostra as camadas em PNG)
+  const [gl, setGl] = useState(false);
   // Até o relógio rodar no navegador, fica a noite (a intro cobre essa troca)
   const period = night === false ? "day" : "night";
 
@@ -272,8 +279,11 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
   ];
 
   return (
-    <div ref={root} className="vn absolute inset-0 -z-10 overflow-hidden" data-beat={beat} data-paused={paused} data-time={period}>
+    <div ref={root} className="vn absolute inset-0 -z-10 overflow-hidden" data-beat={beat} data-paused={paused || covered} data-time={period} data-gl={gl}>
+      {night !== null && <City3D night={night} paused={paused || covered} onStatus={setGl} />}
       <div className="vn-cam absolute inset-0">
+        {!gl && (
+          <>
         {/* céu: estrelas (noite) e nuvens + pássaros (dia) */}
         <div className="vn-layer vn-sky" style={layer(3)}>
           <div className="vn-night-only">
@@ -341,6 +351,9 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
             ))}
         </div>
 
+          </>
+        )}
+
         {/* personagem (sprite) + hologramas em volta */}
         <div className="vn-layer" style={layer(42)}>
           <div className="vn-char" data-talking={talking}>
@@ -375,7 +388,8 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
           </div>
         </div>
 
-        {/* partículas da frente */}
+        {/* partículas da frente (no 3D elas são objetos da cena) */}
+        {!gl && (
         <div className="vn-layer" style={layer(60)}>
           {bits
             .filter((b) => b.front)
@@ -385,11 +399,12 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
                 className="vn-bit vn-bit-front"
                 style={{ left: `${b.x}%`, width: b.size * 1.8, height: b.size * 1.8, backgroundImage: b.art, animationDuration: `${b.dur * 0.7}s`, animationDelay: `${b.delay}s`, "--drift": `${b.drift}px` } as CSSProperties}
               />
-            ))}
+              ))}
         </div>
+        )}
 
         {/* raio de sol varrendo a cena (dia) */}
-        <div className="vn-sunbeam vn-day-only" />
+        {!gl && <div className="vn-sunbeam vn-day-only" />}
 
         {/* vinheta e faixas de cinema */}
         <div className="vn-vignette" />

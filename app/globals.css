@@ -1470,3 +1470,33 @@ body::after {
   clip-path: polygon(2% 0, 100% 0, 98% 100%, 0 100%);
 }
 
+/* ---------- Cenário 3D em tempo real ---------- */
+.vn-gl {
+  position: absolute;
+  inset: 0;
+}
+.vn-gl-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.vn-gl-canvas[data-on="true"] {
+  opacity: 1;
+}
+/* a lente do 3D já faz a vinheta; aqui fica só um reforço embaixo */
+.vn[data-gl="true"] .vn-vignette {
+  background: linear-gradient(to bottom, transparent 82%, rgb(5 2 10 / 0.45));
+}
+/* sombra de contato: prende o personagem na calçada */
+.vn[data-gl="true"] .vn-char::before {
+  content: "";
+  position: absolute;
+  left: 12%;
+  bottom: -1.5%;
+  width: 72%;
+  height: 7%;
+  background: radial-gradient(ellipse at center, rgb(4 1 8 / 0.75), transparent 70%);
+}
