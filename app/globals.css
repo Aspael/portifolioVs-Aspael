@@ -865,82 +865,48 @@ body::after {
 @keyframes vn-walk {
   to { transform: translateX(calc(-1 * var(--tile))); }
 }
-/* calçada: lajes de 160px, borda de cima com luz neon */
+/* calçada 3D: o PNG (800×220) é um trecho exato da rua */
 .vn-walkway {
   position: absolute;
   inset-inline: 0;
   bottom: 0;
   height: 16%;
-  --edge: var(--color-pop);
-  --slab: #1d1124;
-  --slab-low: #0f0914;
-  --joint: #060509;
-  background:
-    linear-gradient(to bottom, var(--edge) 0 3px, rgb(0 0 0 / 0.45) 3px 12px, transparent 12px),
-    repeating-linear-gradient(90deg, var(--joint) 0 3px, transparent 3px 160px),
-    linear-gradient(to bottom, var(--slab), var(--slab-low));
-  box-shadow: 0 -10px 24px -10px var(--edge);
+  background: #1a1021 url("/3d/walk-night.png") 0 0 / 800px 220px repeat-x;
+  box-shadow: 0 -10px 24px -10px var(--color-pop);
 }
-/* grade no fundo da calçada (barras a cada 40px) */
+/* grade 3D no fundo da calçada */
 .vn-fence {
   position: absolute;
   inset-inline: 0;
-  bottom: 16%;
-  height: 11%;
-  background:
-    linear-gradient(var(--color-ink), var(--color-ink)) 0 0 / 100% 7px no-repeat,
-    linear-gradient(rgb(255 47 142 / 0.6), rgb(255 47 142 / 0.6)) 0 0 / 100% 2px no-repeat,
-    linear-gradient(var(--color-ink), var(--color-ink)) 0 55% / 100% 4px no-repeat,
-    repeating-linear-gradient(90deg, var(--color-ink) 0 6px, transparent 6px 40px);
+  bottom: calc(16% - 3px);
+  height: 104px;
+  background: url("/3d/fence.png") 0 100% / 800px 104px repeat-x;
 }
-/* postes com luminária e cone de luz (à noite) */
+/* objetos da rua: máquina de bebidas e vaso */
+.vn-prop {
+  position: absolute;
+  bottom: calc(16% - 14px);
+  background: center bottom / contain no-repeat;
+}
+.vn-vending { width: 130px; aspect-ratio: 240 / 406; background-image: url("/3d/vending.png"); }
+.vn-plant { width: 62px; aspect-ratio: 160 / 213; background-image: url("/3d/plant.png"); }
+/* postes 3D com cone de luz (à noite) */
 .vn-lamp {
   position: absolute;
-  bottom: 14%;
-  width: 9px;
+  bottom: calc(16% - 16px);
   height: 74%;
-  margin-left: -4px;
-  background: linear-gradient(90deg, #2a2030, var(--color-ink) 60%);
-}
-.vn-lamp::before {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: -7px;
-  width: 23px;
-  height: 22px;
-  background: var(--color-ink);
-  clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%);
-}
-.vn-lamp-head {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 60px;
-  height: 7px;
-  background: var(--color-ink);
-  border-radius: 4px 0 0 4px;
-}
-.vn-lamp-head::after {
-  content: "";
-  position: absolute;
-  left: -2px;
-  top: 4px;
-  width: 30px;
-  height: 11px;
-  background: var(--color-ink);
-  border-bottom: 4px solid var(--color-acid);
-  border-radius: 6px 6px 2px 2px;
-  box-shadow: 0 6px 16px 2px rgb(255 230 120 / 0.55);
+  aspect-ratio: 150 / 470;
+  background: url("/3d/lamp.png") center bottom / contain no-repeat;
 }
 .vn-lamp-glow {
   position: absolute;
-  top: 18px;
-  left: -176px;
-  width: 260px;
-  height: calc(100% - 6px);
-  background: radial-gradient(ellipse 50% 90% at 50% 0, rgb(255 236 160 / 0.3), transparent 75%);
-  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+  top: 12%;
+  left: 21%;
+  width: 130%;
+  height: 86%;
+  translate: -50% 0;
+  background: radial-gradient(ellipse 50% 90% at 50% 0, rgb(255 236 160 / 0.32), transparent 75%);
+  clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%);
   pointer-events: none;
 }
 
@@ -1456,34 +1422,9 @@ body::after {
 
 /* rua de dia */
 .vn[data-time="day"] .vn-walkway {
-  --edge: #fff;
-  --slab: #b8a8c6;
-  --slab-low: #8e7da0;
-  --joint: rgb(60 40 80 / 0.4);
+  background-color: #b8a8c6;
+  background-image: url("/3d/walk-day.png");
   box-shadow: none;
-}
-.vn[data-time="day"] .vn-fence {
-  background:
-    linear-gradient(#3a2d4a, #3a2d4a) 0 0 / 100% 7px no-repeat,
-    linear-gradient(#3a2d4a, #3a2d4a) 0 55% / 100% 4px no-repeat,
-    repeating-linear-gradient(90deg, #3a2d4a 0 6px, transparent 6px 40px);
-}
-.vn[data-time="day"] .vn-lamp-head::after {
-  border-bottom-color: #f6f1e7;
-  box-shadow: none;
-}
-.vn[data-time="day"] .vn-wins rect {
-  fill: #e6f5ff;
-  opacity: 0.55;
-  animation: none;
-}
-
-/* letreiros de dia: apagados, estilo placa */
-.vn[data-time="day"] .vn-sign {
-  background: rgb(255 255 255 / 0.92);
-  text-shadow: none;
-  box-shadow: 4px 4px 0 var(--color-ink);
-  animation: none;
 }
 
 /* contorno do personagem: rosa/ciano à noite, luz quente de dia */

@@ -99,19 +99,22 @@ function City({ className }: { className: string }) {
 /* Rua em primeiro plano: calçada, grade e postes andando no ritmo da
    caminhada. A faixa tem a largura da tela + 1 trecho (STREET_TILE) e
    anda exatamente 1 trecho por ciclo, então o laço não aparece. */
-const STREET_TILE = 800; // px; divisível pelas lajes (160) e pela grade (40)
-const lamps = Array.from({ length: 5 }, (_, i) => i * STREET_TILE + 560);
+const STREET_TILE = 800; // px; largura dos PNGs da calçada e da grade
+const tiles = Array.from({ length: 5 }, (_, i) => i * STREET_TILE);
 
 function Street() {
   return (
     <div className="vn-street" style={{ "--tile": `${STREET_TILE}px` } as CSSProperties}>
       <div className="vn-street-move">
         <div className="vn-fence" />
-        {lamps.map((x) => (
-          <div key={x} className="vn-lamp" style={{ left: x }}>
-            <span className="vn-lamp-head" />
-            <span className="vn-lamp-glow vn-night-only" />
-          </div>
+        {tiles.map((x) => (
+          <Fragment key={x}>
+            <div className="vn-prop vn-vending" style={{ left: x + 90 }} />
+            <div className="vn-prop vn-plant" style={{ left: x + 330 }} />
+            <div className="vn-lamp" style={{ left: x + 560 }}>
+              <span className="vn-lamp-glow vn-night-only" />
+            </div>
+          </Fragment>
         ))}
         <div className="vn-walkway" />
       </div>
