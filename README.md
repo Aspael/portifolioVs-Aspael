@@ -1,12 +1,14 @@
 # Portfólio de George Lucas
 
-Portfólio interativo em formato de visual novel. O personagem caminha por uma cidade 3D em tempo real, conversa com o visitante e carrega um tablet: ao tocar nele, abre o **Handbook**, com perfil, habilidades, projetos e contato.
+Portfólio interativo em formato de visual novel. O visitante anda com o personagem por uma cidade 3D em tempo real e entra nos prédios, um para cada projeto. Ele também conversa com o visitante e carrega um tablet: ao tocar nele, abre o **Handbook**, com perfil, habilidades, projetos e contato.
 
 ![Cena inicial à noite](docs/prints/cena-noite.jpg)
 
 ## Destaques
 
 - **Cidade 3D procedural** em WebGL, com prédios, rua e texturas gerados no navegador.
+- **Passeio**: `←` `→` (ou `A` `D`) andam, `E` entra no prédio ou abre o código, `Esc` sai. No celular, os mesmos comandos em botões.
+- **Uma sala por projeto**, com telão, painéis da stack e um objeto temático.
 - **Dia e noite** conforme a hora de Manaus (noite das 18h às 6h).
 - **Português e inglês**, com a escolha salva no navegador.
 - **Cenário reserva em PNG**, que aparece enquanto o 3D carrega ou quando o aparelho não dá conta dele.

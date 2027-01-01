@@ -1,15 +1,38 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import type { City } from "./city/engine";
+import { useEffect, useRef, type RefObject } from "react";
+import type { City, RoomSpot } from "./city/engine";
+import type { Place } from "./city/world";
+
+/** Ligação entre o passeio (página) e o motor 3D */
+export type Explore = {
+  /** comandos do motor; null enquanto o 3D não está no ar */
+  city: RefObject<City | null>;
+  room: number | null;
+  walking: boolean;
+  face: number;
+  dark: boolean;
+  /** passeando: o personagem diminui para deixar ver a cidade */
+  free: boolean;
+  onNear: (i: number) => void;
+  onRoom: (i: number | null) => void;
+  onSpot: (s: RoomSpot) => void;
+  onFade: (dark: boolean) => void;
+};
 
 /* Tela (canvas) da cidade 3D. O motor (three.js) só é baixado aqui, depois da
    página pronta. Se o aparelho não der conta, avisa com onStatus(false) e o
    cenário em PNG continua no lugar. */
-export function City3D({ night, paused, onStatus }: { night: boolean; paused: boolean; onStatus: (on: boolean) => void }) {
+export function City3D({ night, paused, places, explore, onStatus }: { night: boolean; paused: boolean; places: Place[]; explore: Explore; onStatus: (on: boolean) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const city = useRef<City | null>(null);
   const isPaused = useRef(paused);
+  // valores mais recentes, sem refazer a cena quando mudam
+  const now = useRef({ places, explore });
+  useEffect(() => {
+    now.current = { places, explore };
+  });
+  const remote = explore.city;
 
   useEffect(() => {
     const el = box.current;
@@ -30,11 +53,21 @@ export function City3D({ night, paused, onStatus }: { night: boolean; paused: bo
           night,
           anchor: () => el.closest(".vn")?.querySelector(".vn-char-talk")?.getBoundingClientRect() ?? null,
           calm: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+          places: now.current.places,
+          room: now.current.explore.room,
+          onNear: (i) => now.current.explore.onNear(i),
+          onRoom: (i) => now.current.explore.onRoom(i),
+          onSpot: (s) => now.current.explore.onSpot(s),
+          onFade: (v) => now.current.explore.onFade(v),
           onReady: () => {
+            remote.current = city.current;
             canvas.dataset.on = "true";
             onStatus(true);
           },
-          onFail: () => onStatus(false),
+          onFail: () => {
+            remote.current = null;
+            onStatus(false);
+          },
         });
         city.current.pause(isPaused.current);
         if (window.matchMedia("(pointer: fine)").matches) window.addEventListener("pointermove", move, { passive: true });
@@ -47,10 +80,13 @@ export function City3D({ night, paused, onStatus }: { night: boolean; paused: bo
       gone = true;
       window.removeEventListener("pointermove", move);
       city.current?.dispose();
-      city.current = null;
+      city.current = remote.current = null;
+      now.current.explore.onFade(false);
       canvas.remove();
     };
-  }, [night, onStatus]);
+  }, [night, onStatus, remote]);
+
+  useEffect(() => city.current?.setPlaces(places), [places]);
 
   useEffect(() => {
     isPaused.current = paused;
