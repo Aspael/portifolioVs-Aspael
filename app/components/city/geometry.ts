@@ -273,6 +273,9 @@ function storefront(bag: Bag, r: () => number, x: number, zf: number, w: number,
 /** Calçada da frente: poste, máquina de bebidas, vaso, banco, hidrante e grade */
 export const STREET = 16;
 export const LAMP_X = 5;
+/** com o que dá para interagir na calçada (x dentro do trecho) */
+export const MACHINE_X = 10.95;
+export const BENCH_X = 14;
 export const LAMP = { y: 4.32, z: -8.75, dx: -1.15 };
 
 export function buildStreet(night: boolean) {

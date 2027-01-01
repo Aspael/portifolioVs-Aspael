@@ -26,9 +26,16 @@ type CaseBase = { repo: string; category: CaseCategory; stack: string[]; status:
 type CaseText = { title: string; summary: string };
 export type Case = CaseBase & CaseText;
 
+export type Experience = { role: string; org: string; place?: string; period?: string; icon: "laptop" | "robot" };
+
 const gh = (repo: string) => `https://github.com/Aspael/${repo}`;
 
 const caseBase: CaseBase[] = [
+  { repo: gh("ParadgmaControll"), category: "ia", stack: ["Python", "FastAPI", "Next.js", "Kotlin", "MCP"], status: "wip", featured: true },
+  { repo: gh("Neurix"), category: "ia", stack: ["TypeScript", "Node.js", "CLI", "LLMs"], status: "wip", featured: true },
+  { repo: gh("SteamMLChain"), category: "ia", stack: ["Python", "LangChain", "FastAPI", "Vue", "scikit-learn"], status: "done", demo: "https://steamcost.vercel.app", featured: true },
+  { repo: gh("ML-STEAMCOST"), category: "data", stack: ["Python", "scikit-learn", "LangChain", "Jupyter"], status: "done" },
+  { repo: gh("GrammatikLint"), category: "ia", stack: ["Python", "FastAPI", "spaCy"], status: "done" },
   { repo: gh("Bookmarkk"), category: "ia", stack: ["TypeScript", "NestJS", "Next.js", "OpenRouter"], status: "wip", featured: true },
   { repo: gh("rpa-portal-transparencia"), category: "rpa", stack: ["Python", "Playwright", "FastAPI", "n8n", "RAG"], status: "wip", featured: true },
   { repo: gh("between-them-entre-eles-"), category: "ia", stack: ["Vue", "LLMs"], status: "done", featured: true },
@@ -56,8 +63,13 @@ const pt = {
     "Construo aplicações que unem modelos de linguagem, dados confiáveis e engenharia de software sólida.",
     "No meu tablet você encontra meu perfil, minhas habilidades e meus principais projetos.",
     "Toque no meu tablet para abri-lo.",
-    "Ou ande pela cidade com ← → (ou os botões): cada prédio guarda um projeto meu. É só entrar!",
+    "Ou ande pela cidade com ← → (ou os botões): cada prédio guarda um projeto meu. Na máquina de lanches estão meus contatos, habilidades e experiência.",
   ],
+  // Experiência profissional. `period` é opcional, ex.: "2026 – atual"
+  experience: [
+    { role: "Estagiário de Tecnologia da Informação", org: "TRE", place: "Tribunal Regional Eleitoral", icon: "laptop" },
+    { role: "Jovem Aprendiz de Produção", org: "Gree", icon: "robot" },
+  ] as Experience[],
   dialogueHint: "clique para continuar",
   dialogueAria: "Avançar diálogo",
   stats: [
@@ -107,6 +119,26 @@ const pt = {
   ],
   cases: [
     {
+      title: "Paradgma",
+      summary: "Controle o PC pelo celular: saúde da máquina, tela ao vivo, comandos e agentes de IA como o Claude Code, sem expor o computador na internet.",
+    },
+    {
+      title: "Neurix",
+      summary: "Ferramenta de terminal que calcula tokens, custo em dólar e real, janela de contexto e a VRAM necessária para rodar LLMs.",
+    },
+    {
+      title: "Steam Agent",
+      summary: "Equipe de quatro agentes de IA que consulta 55.769 jogos da Steam e estima a chance de um jogo ser bem avaliado.",
+    },
+    {
+      title: "ML SteamCost",
+      summary: "Modelo de machine learning que prevê, antes do lançamento, se um jogo da Steam será bem avaliado, seguindo o CRISP-DM.",
+    },
+    {
+      title: "GrammatikLint",
+      summary: "Corretor gramatical para apoiar a alfabetização, com entrada por voz, suporte a Libras e processamento local.",
+    },
+    {
       title: "Bookmarkk",
       summary:
         "Plataforma de anotações com apoio de IA para organizar e estudar assuntos extensos, como enredos de livros, universos de jogos ou conteúdos acadêmicos.",
@@ -150,7 +182,17 @@ const pt = {
     xpEnter: "ENTRAR",
     xpLeave: "SAIR",
     xpCode: "VER CÓDIGO",
-    xpTalk: "FALAR",
+    xpSpawn: "VOLTAR AO SPAWN",
+    xpWalk: "ANDAR",
+    xpHint: "Ande pela cidade: segure ◀ ▶ ou use ← →",
+    xpMachine: "VER MÁQUINA",
+    xpSit: "SENTAR",
+    xpStand: "LEVANTAR",
+    xpBench: "Banco da praça",
+    xpSound: "Som dos passos",
+    machineTitle: "Máquina de lanches",
+    machineContact: "Contatos",
+    workTitle: "Experiência",
     xpRoom: "Ande pela sala para ver a stack. No terminal do fundo, o código; na porta, a saída.",
     contact: "CONTATO",
     marquee2: ["ABERTO A OPORTUNIDADES", "PROJETOS AUTÔNOMOS", "COLABORAÇÕES"],
@@ -219,7 +261,11 @@ const en: Content = {
     "I build applications that combine language models, reliable data and solid software engineering.",
     "On my tablet you'll find my profile, my skills and my main projects.",
     "Tap my tablet to open it.",
-    "Or walk around the city with ← → (or the buttons): each building holds one of my projects. Come on in!",
+    "Or walk around the city with ← → (or the buttons): each building holds one of my projects. The snack machine has my contacts, skills and experience.",
+  ],
+  experience: [
+    { role: "Information Technology Intern", org: "TRE", place: "Regional Electoral Court (Brazil)", icon: "laptop" },
+    { role: "Production Apprentice", org: "Gree", icon: "robot" },
   ],
   dialogueHint: "click to continue",
   dialogueAria: "Advance dialogue",
@@ -270,6 +316,26 @@ const en: Content = {
   ],
   cases: [
     {
+      title: "Paradgma",
+      summary: "Control your PC from your phone: machine health, live screen, commands and AI agents such as Claude Code, without exposing the computer to the internet.",
+    },
+    {
+      title: "Neurix",
+      summary: "Terminal tool that calculates tokens, cost in dollars and reais, context window usage and the VRAM needed to run LLMs.",
+    },
+    {
+      title: "Steam Agent",
+      summary: "Team of four AI agents that queries 55,769 Steam games and estimates a game's chance of being well reviewed.",
+    },
+    {
+      title: "ML SteamCost",
+      summary: "Machine learning model that predicts, before launch, whether a Steam game will be well reviewed, following CRISP-DM.",
+    },
+    {
+      title: "GrammatikLint",
+      summary: "Grammar checker that supports literacy learning, with voice input, Brazilian Sign Language support and local processing.",
+    },
+    {
       title: "Bookmarkk",
       summary:
         "AI-assisted note-taking platform for organizing and studying extensive subjects, such as book plots, game universes or academic content.",
@@ -313,7 +379,17 @@ const en: Content = {
     xpEnter: "ENTER",
     xpLeave: "LEAVE",
     xpCode: "VIEW SOURCE",
-    xpTalk: "TALK",
+    xpSpawn: "BACK TO SPAWN",
+    xpWalk: "WALK",
+    xpHint: "Walk the city: hold ◀ ▶ or use ← →",
+    xpMachine: "VIEW MACHINE",
+    xpSit: "SIT",
+    xpStand: "STAND UP",
+    xpBench: "Street bench",
+    xpSound: "Footstep sound",
+    machineTitle: "Snack machine",
+    machineContact: "Contacts",
+    workTitle: "Experience",
     xpRoom: "Walk around the room to see the stack. The terminal at the end opens the source; the door takes you out.",
     contact: "CONTACT",
     marquee2: ["OPEN TO OPPORTUNITIES", "FREELANCE PROJECTS", "COLLABORATIONS"],

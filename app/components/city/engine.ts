@@ -1,7 +1,8 @@
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { facadeShader } from "./facade";
-import { buildRow, buildStreet, CLIP, clipmap, LAMP, LAMP_X, NEON, STREET, type Kind } from "./geometry";
+import { createPuffs } from "./steps";
+import { BENCH_X, buildRow, buildStreet, CLIP, clipmap, LAMP, LAMP_X, MACHINE_X, NEON, STREET, type Kind } from "./geometry";
 import { createPost, GRADE } from "./post";
 import { ATMOSPHERE, bakeAtmosphere } from "./sky";
 import { createRoom, createSigns, loadFont, loadIcons, ROOM, type Icons, type Place } from "./world";
@@ -25,6 +26,7 @@ import { facadeTextures, grainNormal, machineTextures, moonTexture, noiseTexture
 const EYE = 1;
 const FOV = 34;
 const PITCH = 0.133; // horizonte a ~72% da altura
+const HOME = 2.6; // onde o passeio começa (longe do banco e da máquina)
 const WALK = 3.1; // unidades por segundo
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const FAR = 220;
@@ -86,6 +88,7 @@ const GROUND = {
     fogColor: { value: new T.Color() },
     fogDensity: { value: 0.01 },
     sunDir: { value: new T.Vector3() },
+    steps: { value: [] as T.Vector4[] }, // pisadas: x, distância, idade, força
   },
   vertexShader: /* glsl */ `
     #define HAS_NORMAL
@@ -125,7 +128,7 @@ const GROUND = {
     #include <lights_pars_begin>
     #include <shadowmap_pars_fragment>
     #include <shadowmask_pars_fragment>
-    uniform sampler2D tDiffuse, noise, grain; uniform vec3 hero; uniform float lampX, scroll, night, fogDensity; uniform vec3 fogColor, sunDir, color;
+    uniform sampler2D tDiffuse, noise, grain; uniform vec3 hero; uniform float lampX, scroll, night, fogDensity; uniform vec3 fogColor, sunDir, color; uniform vec4 steps[6];
     varying vec4 vUv; varying vec3 vW;
     void main(){
       vec2 p = vec2(vW.x + scroll, -vW.z);
@@ -139,6 +142,21 @@ const GROUND = {
       float joint = smoothstep(.488, .475, max(f.x * 1.0, f.y * 1.0));
       float tint = fract(sin(dot(floor(s), vec2(12.98,78.2))) * 437.5);
       vec3 slab = mix(mix(vec3(.30,.25,.36), vec3(.055,.038,.075), night), mix(vec3(.38,.33,.43), vec3(.085,.055,.11), night), tint) * (.72 + n2.b * .5) * mix(.25, 1., joint);
+      // calçada de pedra portuguesa: pedrinhas brancas e pretas em ondas,
+      // como no Largo de São Sebastião, em Manaus
+      float near = step(p.y, 9.3);
+      vec2 mc = p * 7.5 + (n2.rg - .5) * .5;
+      mc.x += .5 * mod(floor(mc.y), 2.);
+      vec2 mi = floor(mc), mf = fract(mc) - .5;
+      float rnd = fract(sin(dot(mi, vec2(41.3, 289.1))) * 4375.85);
+      float soften = smoothstep(.35, 1.1, fwidth(mc.y)); // longe, as juntas viram um tom só
+      float gap = mix(smoothstep(.49, .36, max(abs(mf.x), abs(mf.y)) + rnd * .05), .82, soften);
+      vec2 mp = (mi + .5) / 7.5;
+      float wave = smoothstep(-.12, .12, sin(mp.y * 4.4 + sin(mp.x * 1.55) * 1.7) + (rnd - .5) * .3);
+      vec3 stone = mix(mix(vec3(.10,.09,.13), vec3(.020,.014,.032), night), mix(vec3(.66,.60,.62), vec3(.185,.135,.215), night), wave);
+      stone *= (.74 + rnd * .42) * (.8 + n2.b * .4) * mix(.3, 1., gap);
+      slab = mix(slab, stone, near);
+      joint = mix(joint, gap, near);
       // mistura de texturas pela altura: asfalto liso, brita exposta e musgo
       float grit = texture2D(noise, p * 1.9).b;
       float worn = smoothstep(.44, .60, n2.r + (grit - .5) * .5);
@@ -146,6 +164,9 @@ const GROUND = {
       slab = mix(slab, mix(vec3(.20,.27,.14), vec3(.030,.040,.030), night) * (.6 + grit * .8), moss * .8);
       vec3 tar = mix(vec3(.085,.08,.10), vec3(.018,.015,.026), night) * (.6 + n2.b * .9);
       tar = mix(tar, mix(vec3(.19,.175,.19), vec3(.042,.034,.052), night) * (.35 + grit * 1.3), worn * .8);
+      // rachaduras no asfalto
+      float crack = smoothstep(.022, .004, abs(n2.g - .5)) * smoothstep(.42, .6, n1.g);
+      tar *= 1. - crack * .75;
       float dash = road * smoothstep(.09, .07, abs(p.y - 12.5)) * step(fract(p.x / 4.), .55);
       tar = mix(tar, mix(vec3(.75,.62,.18), vec3(.30,.22,.05), night), dash * (.55 + n2.g * .5));
       vec3 base = mix(slab, tar, road);
@@ -153,11 +174,23 @@ const GROUND = {
       float puddle = smoothstep(.50, .60, n1.r * .75 + n1.g * .25) * mix(.75, 1., road);
       float wet = mix(.10, .42, night) + puddle * mix(.5, .58, night);
       base *= 1. - wet * .45;
+      // pisadas: marca que seca aos poucos e uma ondinha que se abre
+      float ring = 0.;
+      if(p.y < 9.3) for(int i = 0; i < 6; i++){
+        vec4 st = steps[i];
+        vec2 sd = p - st.xy;
+        float d = length(sd * vec2(1., .8));
+        base *= 1. - .5 * st.w * smoothstep(1., .55, length(sd / vec2(.17, .12))) * (1. - smoothstep(.6, 2.6, st.z));
+        float r = st.z * 1.25;
+        ring += st.w * smoothstep(.085, 0., abs(d - r)) * (1. - smoothstep(.1, .75, st.z));
+      }
       // relevo do piso (mapa de normais) e sombras suaves
       vec3 gn = texture2D(grain, p * .9).xyz * 2. - 1.;
       // inclinação do relevo (a mesma altura que move os vértices)
       vec2 sl = vec2(texture2D(noise, (p + vec2(.12, 0.)) * vec2(.0625, .11)).r, texture2D(noise, (p + vec2(0., .12)) * vec2(.0625, .11)).r) - n1.r;
       gn.xy += vec2(sl.x, -sl.y) * 3.;
+      // cada pedra é abaulada: a luz pega nas bordas
+      gn.xy += vec2(mf.x, -mf.y) * smoothstep(.15, .5, max(abs(mf.x), abs(mf.y))) * 2.4 * near * (1. - soften);
       vec3 N = normalize(vec3(gn.x * (1. - puddle * .9), 1.1, -gn.y * (1. - puddle * .9)));
       float sh = getShadowMask();
       // luz dos postes / do sol
@@ -184,6 +217,7 @@ const GROUND = {
       // brilho direto da lâmpada no piso úmido
       vec3 Hv = normalize(Ld + V);
       col += vec3(1.,.70,.42) * pool * pow(max(dot(N, Hv), 0.), mix(24., 90., puddle)) * mix(.10, .5, puddle);
+      col += ring * mix(vec3(.20,.20,.24), vec3(.34,.15,.30), night) * (.5 + wet);
       // sombra de contato: prende os pés do personagem na calçada
       vec2 hd = (vW.xz - hero.xy) / max(hero.z, .01) * vec2(2.7, 5.);
       col *= 1. - .72 * exp(-dot(hd, hd)) * step(.01, hero.z);
@@ -195,7 +229,7 @@ const GROUND = {
 /* Pálpebras e mão: em vez de desenhar quadros novos, o shader desloca a leitura
    das texturas do personagem. */
 const ACT = /* glsl */ `
-uniform float uNight, uBlink; uniform vec4 uEyes; uniform vec2 uHand; uniform vec3 uTap;
+uniform float uNight, uBlink, uSit; uniform vec4 uEyes; uniform vec2 uHand; uniform vec3 uTap;
 vec2 WUV;
 float lid(vec2 p, float cx, float rx, float drop){
   // y: 292 = pele acima do cílio, 323 = base do cílio, 358 = fim do olho
@@ -216,6 +250,9 @@ float lid(vec2 p, float cx, float rx, float drop){
 vec2 act(vec2 uv){
   float row = floor(uv.y * 4.);
   vec2 p = vec2(uv.x * 512., (1. - (uv.y * 4. - row)) * 840.);
+  // sentado: as coxas encurtam (vêm na direção de quem olha) e o corpo desce
+  float drop = uSit * 76.;
+  if(p.y < 724.) p.y = max(1.5, p.y > 620. + drop ? 724. - (724. - p.y) * 104. / (104. - drop) : p.y - drop);
   p.y = lid(p, uEyes.x, 56., uBlink);
   p.y = lid(p, uEyes.y, 38., uBlink);
   // mão que digita: move a mão inteira, sem arrastar o tablet
@@ -236,14 +273,20 @@ export type City = {
   /** entra no prédio em frente ao personagem */
   enter(): void;
   leave(): void;
+  /** senta no banco em frente / levanta */
+  sit(on: boolean): void;
+  /** volta ao ponto de partida */
+  spawn(): void;
   /** textos dos letreiros e da sala (mudam com o idioma) */
   setPlaces(p: Place[]): void;
   dispose(): void;
 };
 /** Onde o personagem está dentro da sala */
 export type RoomSpot = "door" | "code" | null;
+/** O que há na calçada ao alcance do personagem */
+export type StreetProp = "machine" | "bench" | null;
 
-export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; calm: boolean; /** onde o personagem está na tela */ anchor: () => DOMRect | null; places: Place[]; /** já dentro de uma sala (a cena foi recriada) */ room: number | null; onNear: (i: number) => void; onRoom: (i: number | null) => void; onSpot: (s: RoomSpot) => void; onFade: (dark: boolean) => void; onReady: () => void; onFail: () => void }): City {
+export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; calm: boolean; /** onde o personagem está na tela */ anchor: () => DOMRect | null; places: Place[]; /** já dentro de uma sala (a cena foi recriada) */ room: number | null; onNear: (i: number) => void; onRoom: (i: number | null) => void; onSpot: (s: RoomSpot) => void; onProp: (p: StreetProp) => void; onSit: (on: boolean) => void; onSpawn: () => void; /** um pé tocou o chão */ onStep: (indoors: boolean) => void; onFade: (dark: boolean) => void; onReady: () => void; onFail: () => void }): City {
   const { night } = opts;
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: "high-performance" });
   const gl = renderer.getContext();
@@ -397,7 +440,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   const block = buildRow(21, 0, -17.4, 2, night, 2, 5, 3.2, 5, N);
   const { spots, period: BLOCK } = block;
   // o projeto 1 fica no prédio em que o passeio começa
-  const first = spots.findIndex((s) => s.x + s.w / 2 > BLOCK - 3);
+  const first = spots.findIndex((s) => s.x + s.w / 2 > mod(HOME - 3, BLOCK));
   const project = (i: number) => mod(i - first, N);
   const signs = keep(createSigns(spots, project, night));
   const front = block.build(mats);
@@ -432,6 +475,8 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   ground.position.set(0, 0, CLIP.z);
   ground.frustumCulled = false;
   const gu = (ground.material as T.ShaderMaterial).uniforms;
+  const prints = Array.from({ length: 6 }, () => new T.Vector4(0, -50, 9, 0));
+  gu.steps.value = prints;
   gu.noise.value = noise;
   gu.grain.value = grain;
   gu.sunDir.value.copy(sunDir).normalize();
@@ -565,7 +610,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
       roughness: 1, metalness: 1, transparent: true, alphaTest: 0.3, envMapIntensity: night ? 1.5 : 1, fog: false,
     }));
     const relight = (s: T.WebGLProgramParametersWithUniforms) => {
-      Object.assign(s.uniforms, { uNight: { value: night ? 1 : 0 }, uEyes: act.eyes, uBlink: act.blink, uHand: act.hand, uTap: act.tap });
+      Object.assign(s.uniforms, { uNight: { value: night ? 1 : 0 }, uEyes: act.eyes, uBlink: act.blink, uSit: act.sit, uHand: act.hand, uTap: act.tap });
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + ACT);
       // todos os mapas (cor, relevo, oclusão, rugosidade, metal) leem a mesma
       // posição deformada, então a pálpebra e a mão se mexem com a luz certa
@@ -607,6 +652,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   const act = {
     eyes: { value: new T.Vector4() }, // centro x dos dois olhos
     blink: { value: 0 },
+    sit: { value: 0 },
     hand: { value: new T.Vector2() },
     tap: { value: new T.Vector3() }, // deslocamento x, y e força do toque
   };
@@ -657,6 +703,14 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     hero.position.set((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, -heroZ);
     hero.scale.set((hi.x - lo.x) * face, hi.y - lo.y, 1);
     const size = Math.abs(hero.scale.x);
+    const k0 = act.sit.value;
+    if (k0 > 0) {
+      const z = T.MathUtils.lerp(-heroZ, -8.42, k0);
+      const feet = T.MathUtils.lerp(hero.position.y - hero.scale.y / 2, 0.02, k0) + Math.sin(k0 * Math.PI) * 0.18;
+      hero.position.set((hero.position.x * -z) / heroZ, feet + hero.scale.y / 2, z);
+    }
+    // o corpo sobe e desce a cada passo
+    if (Math.abs(speed) > 0.25) hero.position.y += Math.abs(Math.sin((step * Math.PI) / 2)) * 0.045;
     if (mode === "enter") {
       // atravessa a rua até a porta, pulando a grade
       const e = Math.min(1, trip);
@@ -676,7 +730,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     const k = mode === "enter" || Math.abs(speed) > 0.25 ? Math.floor(step) % FRAMES : 0;
     sheets.forEach((m) => m.offset.set(0, 1 - (k + 1) / FRAMES));
     perform(k);
-    if (mode === "enter") {
+    if (mode === "enter" || k0 > 0) {
       const w = Math.abs(hero.scale.x) / 2;
       lo.set(hero.position.x - w, hero.position.y - hero.scale.y / 2, hero.position.z).project(camera);
       hi.set(hero.position.x + w, hero.position.y + hero.scale.y / 2, hero.position.z).project(camera);
@@ -686,7 +740,9 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   };
 
   /* ---- passeio: rua, travessia e sala ---- */
-  let mode: "street" | "enter" | "room" | "leave" = "street";
+  let mode: "street" | "enter" | "room" | "leave" | "sit" | "home" = "street";
+  let prop: StreetProp = null;
+  let seat = 0; // scroll em que o banco fica sob o personagem
   let dir = 0;
   let face = 1;
   let speed = 0;
@@ -713,7 +769,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     room?.group.removeFromParent();
     room?.dispose();
     inRoom = i;
-    room = createRoom(i, mats, night, W < H);
+    room = createRoom(mats, night, W < H);
     room.build(places[i]);
     room.draw(places[i], icons);
     scene.add(room.group);
@@ -730,12 +786,36 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     outside.forEach((o) => (o.visible = true));
     mode = "street";
   };
+  const puffs = keep(createPuffs(night));
+  scene.add(puffs.mesh);
+  let print = 0;
+  const footfall = () => {
+    const x = hero.position.x + face * 0.22;
+    const z = hero.position.z + 0.12;
+    puffs.emit(x, hero.position.y - hero.scale.y / 2 + 0.05, z, room ? inside : scroll, face);
+    if (!room) prints[print++ % prints.length].set(x + scroll, -z, 0, 1);
+    opts.onStep(!!room);
+  };
+  const stand = () => {
+    mode = "street";
+    opts.onSit(false);
+  };
   const travel = (dt: number) => {
+    if (mode === "sit" && dir) stand();
     const free = mode === "street" || mode === "room";
     speed += ((free ? dir * WALK : 0) - speed) * Math.min(1, dt * 10);
     if (Math.abs(speed) < 0.02) speed = 0;
     if (dir && free) face = dir;
+    const foot = Math.floor(step);
     step += dt * (mode === "enter" ? 9 : Math.abs(speed) * 2.9);
+    // quadros 1 e 3: o pé da frente toca o chão
+    if (Math.floor(step) !== foot && Math.floor(step) % 2 && (mode === "enter" || Math.abs(speed) > 0.6)) footfall();
+    // banco: o cenário desliza até ele ficar sob o personagem, e aí ele senta
+    if (mode === "sit") scroll += (seat - scroll) * Math.min(1, dt * 9);
+    const settled = mode === "sit" && Math.abs(seat - scroll) < 0.12;
+    act.sit.value = Math.min(1, Math.max(0, act.sit.value + (settled ? lag : mode === "sit" ? 0 : -lag) / 0.32));
+    puffs.update(dt, room ? inside : scroll);
+    prints.forEach((p) => (p.z += dt));
     if (mode === "enter") {
       trip += lag / 1.1;
       if (trip > 0.82) fade(true);
@@ -744,11 +824,19 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
         opts.onRoom(project(at));
         fade(false);
       }
-    } else if (mode === "leave") {
+    } else if (mode === "leave" || mode === "home") {
       trip += lag / 0.35;
       if (trip > 1) {
+        const home = mode === "home";
+        const was = room;
         closeRoom();
-        opts.onRoom(null);
+        if (was) opts.onRoom(null);
+        if (home) {
+          scroll = HOME;
+          face = 1;
+          speed = act.sit.value = 0;
+          opts.onSpawn();
+        }
         fade(false);
       }
     }
@@ -767,7 +855,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
       room.group.position.x = (hero.position.x * ROOM.depth) / heroZ - inside;
       return;
     }
-    if (mode === "enter") return;
+    if (mode !== "street") return;
     reach.copy(hero.position);
     // vale o prédio logo à frente dele, no lado para onde olha (o de trás fica tapado)
     const hx = ((reach.x + hero.scale.x * 0.55) * 17.5) / heroZ;
@@ -776,6 +864,11 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
       if (Math.abs(s.x + shift(s.x) - hx) < Math.abs(spots[best].x + shift(spots[best].x) - hx)) best = i;
     });
     if (best !== at) opts.onNear(project((at = best)));
+    // máquina e banco, no plano da calçada em que eles estão
+    const sx = ((reach.x + hero.scale.x * 0.35) * 8.75) / heroZ;
+    const gap = (x: number) => Math.abs(mod(x - scroll - sx + STREET / 2, STREET) - STREET / 2);
+    const now: StreetProp = gap(MACHINE_X) < 1.25 ? "machine" : gap(BENCH_X) < 1 ? "bench" : null;
+    if (now !== prop) opts.onProp((prop = now));
     const s = spots[at];
     arrow.position.set(s.door + shift(s.door), 1.12 + Math.sin(time * 5) * 0.07, s.zf + 1);
     arrow.rotation.y = time * 2;
@@ -832,7 +925,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   let cx = 0;
   let cy = 0;
   let camX = 0;
-  let scroll = 0;
+  let scroll = HOME;
   let time = 0;
   let last = 0;
   let raf = 0;
@@ -996,6 +1089,22 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
       if (mode !== "room") return;
       trip = 0;
       mode = "leave";
+      fade(true);
+    },
+    sit(on) {
+      if (on && mode === "street" && prop === "bench") {
+        const x = (reach.x * 8.42) / heroZ;
+        seat = scroll + mod(BENCH_X - scroll - x + STREET / 2, STREET) - STREET / 2;
+        face = 1;
+        mode = "sit";
+        opts.onSit(true);
+      } else if (!on && mode === "sit") stand();
+    },
+    spawn() {
+      if (mode === "enter" || mode === "leave" || mode === "home") return;
+      if (mode === "sit") opts.onSit(false);
+      trip = 0;
+      mode = "home";
       fade(true);
     },
     setPlaces(p) {

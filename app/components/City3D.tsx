@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
-import type { City, RoomSpot } from "./city/engine";
+import type { City, RoomSpot, StreetProp } from "./city/engine";
 import type { Place } from "./city/world";
 
 /** Ligação entre o passeio (página) e o motor 3D */
@@ -17,6 +17,10 @@ export type Explore = {
   onNear: (i: number) => void;
   onRoom: (i: number | null) => void;
   onSpot: (s: RoomSpot) => void;
+  onProp: (p: StreetProp) => void;
+  onSit: (on: boolean) => void;
+  onSpawn: () => void;
+  onStep: (indoors: boolean) => void;
   onFade: (dark: boolean) => void;
 };
 
@@ -58,6 +62,10 @@ export function City3D({ night, paused, places, explore, onStatus }: { night: bo
           onNear: (i) => now.current.explore.onNear(i),
           onRoom: (i) => now.current.explore.onRoom(i),
           onSpot: (s) => now.current.explore.onSpot(s),
+          onProp: (p) => now.current.explore.onProp(p),
+          onSit: (on) => now.current.explore.onSit(on),
+          onSpawn: () => now.current.explore.onSpawn(),
+          onStep: (indoors) => now.current.explore.onStep(indoors),
           onFade: (v) => now.current.explore.onFade(v),
           onReady: () => {
             remote.current = city.current;
@@ -82,6 +90,8 @@ export function City3D({ night, paused, places, explore, onStatus }: { night: bo
       city.current?.dispose();
       city.current = remote.current = null;
       now.current.explore.onFade(false);
+      now.current.explore.onProp(null);
+      now.current.explore.onSit(false);
       canvas.remove();
     };
   }, [night, onStatus, remote]);

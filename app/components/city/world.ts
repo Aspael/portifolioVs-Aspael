@@ -5,7 +5,7 @@ import { Bag, NEON, type Kind } from "./geometry";
    existe dentro de cada um, com telão, painéis da stack e um objeto que conta
    do que o projeto trata. */
 
-export type Place = { title: string; summary: string; category: string; status: string; tone: "ia" | "rpa" | "backend" | "data"; stack: string[] };
+export type Place = { /** nome do repositório */ key: string; title: string; summary: string; category: string; status: string; tone: "ia" | "rpa" | "backend" | "data"; stack: string[] };
 export type Spot = { x: number; w: number; zf: number; door: number };
 
 const TONE = { ia: NEON.pop, rpa: NEON.acid, backend: NEON.glitch, data: 0x5dff9b };
@@ -14,7 +14,7 @@ const css = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 /* ---------------- Ícones da stack ---------------- */
 const ICON: Record<string, string> = {
   TypeScript: "typescript", NestJS: "nestjs", "Next.js": "nextdotjs", OpenRouter: "llms", Python: "python", Playwright: "playwright",
-  FastAPI: "fastapi", n8n: "n8n", RAG: "rag", Vue: "vuedotjs", LLMs: "llms", "Node.js": "nodedotjs", Jupyter: "jupyter", RPA: "agents", "CI/CD": "git", CLI: "linux",
+  FastAPI: "fastapi", n8n: "n8n", RAG: "rag", Vue: "vuedotjs", LLMs: "llms", "Node.js": "nodedotjs", Jupyter: "jupyter", RPA: "agents", "CI/CD": "git", CLI: "linux", LangChain: "langchain", MCP: "agents",
 };
 export type Icons = Map<string, HTMLImageElement>;
 /** SVGs com tamanho explícito: sem isso alguns navegadores não os desenham no canvas */
@@ -149,10 +149,10 @@ export function createSigns(spots: Spot[], order: (i: number) => number, night: 
 /* ---------------- Salas ---------------- */
 export const ROOM = { depth: 11.6, height: 5.7, length: 14, door: 1.5, code: 11.2 };
 
-/** Objeto de cada projeto (na ordem de data.ts), em volta de x, no chão */
-const PROPS: ((b: Bag, x: number, z: number, c: number, glow: number) => void)[] = [
+/** Objeto de cada projeto (pelo nome do repositório), em volta de x, no chão */
+const PROPS: Record<string, (b: Bag, x: number, z: number, c: number, glow: number) => void> = {
   // Bookmarkk: estante cheia e um livro aberto
-  (b, x, z, c, glow) => {
+  "Bookmarkk": (b, x, z, c, glow) => {
     for (let j = 0; j < 4; j++) {
       b.box("wood", 2.3, 0.07, 0.5, [x, 0.35 + j * 0.55, z], 0xb5673a);
       for (let i = 0; i < 12 && j < 3; i++) b.box("paint", 0.12, 0.3 + ((i * 7 + j * 3) % 4) * 0.04, 0.32, [x - 1 + i * 0.18, 0.55 + j * 0.55, z], [NEON.pop, 0x2f6fd0, NEON.acid, 0x2c9a5c, 0xf6f1e7][(i + j * 2) % 5], [0, 0, i % 6 === 5 ? 0.18 : 0]);
@@ -164,7 +164,7 @@ const PROPS: ((b: Bag, x: number, z: number, c: number, glow: number) => void)[]
     b.box("neon", 0.06, 0.02, 0.6, [x, 2.28, z + 0.02], c, [0.35, 0, 0], glow);
   },
   // Portal da Transparência: lupa sobre pilhas de moedas
-  (b, x, z, c, glow) => {
+  "rpa-portal-transparencia": (b, x, z, c, glow) => {
     [3, 6, 9, 5].forEach((n, i) => {
       for (let k = 0; k < n; k++) b.cyl("metal", 0.2, 0.2, 0.07, [x - 0.8 + i * 0.5, 0.04 + k * 0.085, z], 0xffc83a, undefined, 1, 20);
     });
@@ -173,7 +173,7 @@ const PROPS: ((b: Bag, x: number, z: number, c: number, glow: number) => void)[]
     b.cyl("wood", 0.07, 0.09, 0.9, [x + 0.86, 0.79, z + 0.3], 0x8a4a2c, [0, 0, Math.PI / 4]);
   },
   // Between Them: quatro agentes em volta da mesa, cada um com seu voto
-  (b, x, z, c, glow) => {
+  "between-them-entre-eles-": (b, x, z, c, glow) => {
     b.cyl("wood", 0.95, 0.95, 0.1, [x, 0.72, z], 0xb5673a, undefined, 1, 32);
     b.cyl("metal", 0.1, 0.3, 0.7, [x, 0.35, z], 0x3c3547);
     [NEON.pop, NEON.glitch, NEON.acid, 0x5dff9b].forEach((k, i) => {
@@ -188,7 +188,7 @@ const PROPS: ((b: Bag, x: number, z: number, c: number, glow: number) => void)[]
     b.ball("neon", 0.12, [x, 0.95, z], c, glow);
   },
   // Validação de dados: portal que só deixa passar os cubos certos
-  (b, x, z, c, glow) => {
+  "DATA-VALIDATION-API": (b, x, z, c, glow) => {
     for (const s of [-1, 1]) b.box("machine", 0.28, 2.1, 0.6, [x + s * 0.75, 1.05, z], 0x6b6590);
     b.box("machine", 1.8, 0.3, 0.6, [x, 2.2, z], 0x6b6590);
     b.box("neon", 1.2, 0.04, 0.04, [x, 1.95, z + 0.2], c, undefined, glow);
@@ -198,7 +198,7 @@ const PROPS: ((b: Bag, x: number, z: number, c: number, glow: number) => void)[]
     b.box("neon", 0.1, 0.58, 0.03, [x + 0.14, 2.3, z + 0.32], 0x5dff9b, [0, 0, -0.7], glow);
   },
   // Web Doctor: cruz e monitor de batimentos
-  (b, x, z, c, glow) => {
+  "web-doctor": (b, x, z, c, glow) => {
     b.box("machine", 1.9, 1.25, 0.25, [x, 1.25, z], 0xdcd7e6);
     b.box("metal", 1.66, 1, 0.03, [x, 1.28, z + 0.13], 0x120d16);
     [0, 0, 0.35, -0.3, 0.12, 0, 0].reduce((y0, y1, i) => {
@@ -211,7 +211,7 @@ const PROPS: ((b: Bag, x: number, z: number, c: number, glow: number) => void)[]
     b.box("neon", 0.18, 0.56, 0.1, [x, 2.35, z], NEON.blood, undefined, glow);
   },
   // Detector de phishing: o envelope no anzol
-  (b, x, z, c, glow) => {
+  "DETECTOR_PHISHING": (b, x, z, c, glow) => {
     b.cyl("metal", 0.02, 0.02, 2.6, [x, 4, z], 0xd9d3e2, undefined, 1, 6);
     b.cyl("metal", 0.05, 0.05, 1, [x, 2.3, z], 0xd9d3e2, undefined, 1, 10);
     b.add("metal", new T.TorusGeometry(0.34, 0.05, 10, 28, Math.PI), [x - 0.34, 1.8, z], 0xd9d3e2, [0, 0, Math.PI]);
@@ -221,7 +221,7 @@ const PROPS: ((b: Bag, x: number, z: number, c: number, glow: number) => void)[]
     b.ball("neon", 0.11, [x - 0.3, 1.12, z + 0.18], c, glow);
   },
   // NEAR ML ETL: extrair, transformar, carregar
-  (b, x, z, c, glow) => {
+  "NEAR-ml-etl": (b, x, z, c, glow) => {
     [NEON.pop, NEON.acid, 0x5dff9b].forEach((k, i) => {
       const px = x - 1.05 + i * 1.05;
       b.cyl("machine", 0.36, 0.36, 1.3, [px, 0.75, z], 0x9a94b4, undefined, 1, 24);
@@ -232,7 +232,7 @@ const PROPS: ((b: Bag, x: number, z: number, c: number, glow: number) => void)[]
     b.ball("neon", 0.08, [x, 1.72, z], c, glow);
   },
   // Notas fiscais: a impressora cospe a nota
-  (b, x, z, c, glow) => {
+  "NOTA-FISCAL_AUTOMA-O": (b, x, z, c, glow) => {
     b.box("machine", 1.7, 0.7, 0.9, [x, 0.95, z], 0x8f89a8);
     b.box("metal", 1.5, 0.6, 0.7, [x, 0.3, z], 0x2b2633);
     b.box("metal", 1.2, 0.05, 0.1, [x, 1.31, z], 0x120d16);
@@ -241,7 +241,7 @@ const PROPS: ((b: Bag, x: number, z: number, c: number, glow: number) => void)[]
     b.ball("neon", 0.05, [x + 0.68, 1.15, z + 0.46], c, glow);
   },
   // Repo Testers: bancada de laboratório
-  (b, x, z, c, glow) => {
+  "repo-testers": (b, x, z, c, glow) => {
     b.box("wood", 2.5, 0.09, 0.8, [x, 0.85, z], 0xb5673a);
     for (const s of [-1, 1]) b.box("metal", 0.08, 0.85, 0.7, [x + s * 1.1, 0.42, z], 0x2b2633);
     [NEON.pop, NEON.glitch, 0x5dff9b].forEach((k, i) => {
@@ -253,14 +253,14 @@ const PROPS: ((b: Bag, x: number, z: number, c: number, glow: number) => void)[]
     b.box("neon", 2.3, 0.03, 0.03, [x, 0.78, z + 0.41], c, undefined, glow);
   },
   // ENEM Bahia: gráfico de barras em 3D e pilha de provas
-  (b, x, z, c, glow) => {
+  "enem_bahia_analise-de-dados": (b, x, z, c, glow) => {
     b.box("machine", 2.5, 0.14, 0.8, [x, 0.07, z], 0x6b6590);
     [0.6, 1, 0.8, 1.5, 2].forEach((h, i) => b.box("paint", 0.34, h, 0.34, [x - 0.9 + i * 0.45, 0.14 + h / 2, z], [NEON.pop, NEON.glitch, NEON.acid, 0x9a6bff, 0x5dff9b][i]));
     b.box("neon", 2.1, 0.04, 0.04, [x, 1.75, z + 0.2], c, [0, 0, 0.62], glow);
     for (let i = 0; i < 5; i++) b.box("paint", 0.5, 0.05, 0.66, [x + 1.65, 0.05 + i * 0.06, z + 0.1], i % 2 ? 0xffd9e8 : 0xf6f1e7, [0, i * 0.2, 0]);
   },
   // SOLID: cinco pilares sustentam o mesmo teto
-  (b, x, z, c, glow) => {
+  "SOLID": (b, x, z, c, glow) => {
     b.box("paint", 3, 0.2, 0.9, [x, 0.1, z], 0xd9d3e2);
     b.box("paint", 3, 0.24, 0.9, [x, 2.2, z], 0xd9d3e2);
     b.add("paint", new T.CylinderGeometry(0.01, 1.65, 0.6, 4, 1).rotateY(Math.PI / 4).scale(1.28, 1, 0.36), [x, 2.62, z], 0xd9d3e2);
@@ -271,12 +271,93 @@ const PROPS: ((b: Bag, x: number, z: number, c: number, glow: number) => void)[]
     });
     b.box("neon", 2.8, 0.03, 0.03, [x, 2.2, z + 0.47], c, undefined, glow);
   },
-];
+  // Neurix: placa de vídeo com os neurônios acesos em cima
+  Neurix: (b, x, z, c, glow) => {
+    b.box("machine", 2.7, 1, 0.34, [x, 0.75, z], 0x6b6590);
+    b.box("metal", 2.9, 0.12, 0.4, [x, 0.19, z], 0x2b2633);
+    for (const s of [-0.68, 0.68]) {
+      b.add("neon", new T.TorusGeometry(0.4, 0.03, 8, 32), [x + s, 0.77, z + 0.19], c, undefined, glow);
+      for (let i = 0; i < 6; i++) b.box("metal", 0.32, 0.1, 0.03, [x + s + Math.cos(i * 1.047) * 0.2, 0.77 + Math.sin(i * 1.047) * 0.2, z + 0.19], 0x120d16, [0, 0, i * 1.047 + 0.4]);
+    }
+    const layers = [[1.65, 2.25], [1.45, 1.95, 2.45], [1.65, 2.25]];
+    layers.forEach((ys, i) => {
+      const px = x - 0.85 + i * 0.85;
+      ys.forEach((y) => {
+        b.ball("neon", 0.11, [px, y, z], [NEON.pop, NEON.acid, NEON.glitch][i], glow);
+        for (const y2 of layers[i + 1] ?? []) b.box("metal", Math.hypot(0.85, y2 - y), 0.025, 0.025, [px + 0.425, (y + y2) / 2, z], 0xd9d3e2, [0, 0, Math.atan2(y2 - y, 0.85)]);
+      });
+    });
+  },
+  // Paradgma: o celular que comanda o computador
+  ParadgmaControll: (b, x, z, c, glow) => {
+    b.box("machine", 1.7, 1.15, 0.12, [x - 0.65, 1.35, z], 0x3c3547);
+    b.box("neon", 1.54, 0.99, 0.02, [x - 0.65, 1.35, z + 0.07], 0x2f6fd0, undefined, glow * 0.3);
+    b.box("metal", 0.14, 0.7, 0.1, [x - 0.65, 0.5, z - 0.04], 0x2b2633);
+    b.box("metal", 0.8, 0.06, 0.5, [x - 0.65, 0.13, z], 0x2b2633);
+    for (let i = 0; i < 3; i++) b.box("neon", 0.9 - i * 0.24, 0.05, 0.02, [x - 0.9 - i * 0.12, 1.6 - i * 0.2, z + 0.09], 0xf6f1e7, undefined, glow * 0.4);
+    b.box("machine", 0.86, 1.7, 0.12, [x + 1, 1.05, z + 0.35], 0x1d1724, [0, -0.25, 0]);
+    b.box("neon", 0.74, 1.48, 0.02, [x + 0.985, 1.05, z + 0.42], c, [0, -0.25, 0], glow * 0.35);
+    b.add("metal", new T.TorusGeometry(0.2, 0.035, 8, 28), [x + 0.97, 1.3, z + 0.45], 0xf6f1e7, [0, -0.25, 0]);
+    for (let i = 1; i < 4; i++) b.add("neon", new T.TorusGeometry(i * 0.17, 0.025, 6, 20, 1.6), [x + 0.95, 2.05, z + 0.3], NEON.glitch, [0, 0, 0.77], glow);
+  },
+  // SteamMLChain: controle de videogame e os quatro agentes
+  SteamMLChain: (b, x, z, c, glow) => {
+    b.box("paint", 1.7, 0.66, 0.36, [x, 1, z], 0x2a3a6c);
+    for (const s of [-1, 1]) {
+      b.ball("paint", 0.44, [x + s * 0.85, 0.94, z], 0x2a3a6c);
+      b.cyl("paint", 0.25, 0.17, 0.75, [x + s * 1.05, 0.55, z], 0x2a3a6c, [0, 0, s * 0.35]);
+      b.cyl("metal", 0.14, 0.17, 0.14, [x + s * 0.36, 0.86, z + 0.22], 0x17131d, [Math.PI / 2, 0, 0]);
+    }
+    for (const q of [0, Math.PI / 2]) b.box("metal", 0.36, 0.11, 0.06, [x - 0.84, 1.1, z + 0.4], 0xf6f1e7, [0, 0, q]);
+    [[0, 0.13], [0.13, 0], [0, -0.13], [-0.13, 0]].forEach(([a, d], i) => b.ball("neon", 0.055, [x + 0.84 + a, 1.1 + d, z + 0.42], [NEON.acid, NEON.blood, 0x5dff9b, NEON.glitch][i], glow));
+    [NEON.pop, NEON.acid, NEON.glitch, 0x5dff9b].forEach((k, i) => {
+      const px = x - 0.9 + i * 0.6;
+      const y = 2 + Math.sin(i * 1.05) * 0.25;
+      b.ball("neon", 0.14, [px, y, z], k, glow);
+      b.add("metal", new T.TorusGeometry(0.22, 0.02, 6, 24), [px, y, z], 0xd9d3e2, [1.2, 0.3, 0]);
+    });
+    b.box("neon", 0.5, 0.04, 0.03, [x, 1.16, z + 0.19], c, undefined, glow);
+  },
+  // ML-SteamCost: árvore de decisão (Random Forest)
+  "ML-STEAMCOST": (b, x, z, c, glow) => {
+    b.cyl("wood", 0.1, 0.18, 0.7, [x, 0.35, z], 0x8a4a2c);
+    const row = [[0], [-0.75, 0.75], [-1.15, -0.4, 0.4, 1.15]];
+    row.forEach((xs, j) =>
+      xs.forEach((dx, i) => {
+        const y = 0.85 + j * 0.72;
+        b.box(j === 2 ? "paint" : "machine", 0.44, 0.34, 0.3, [x + dx, y, z], j === 2 ? [0x5dff9b, NEON.blood, 0x5dff9b, NEON.acid][i] : 0x6b6590);
+        if (j) {
+          const from = row[j - 1][i >> 1];
+          const h = 0.72;
+          b.box("neon", 0.035, Math.hypot(h, dx - from) - 0.3, 0.03, [x + (dx + from) / 2, y - h / 2, z], c, [0, 0, -Math.atan2(dx - from, h)], glow);
+        }
+      }),
+    );
+  },
+  // GrammatikLint: a coruja do projeto, em cima dos livros
+  GrammatikLint: (b, x, z, c, glow) => {
+    [NEON.pop, 0x2f6fd0, NEON.acid].forEach((k, i) => {
+      b.box("paint", 1.7 - i * 0.14, 0.2, 1, [x + (i % 2) * 0.08, 0.1 + i * 0.22, z], k);
+      b.box("paint", 1.6 - i * 0.14, 0.13, 0.94, [x + (i % 2) * 0.08 + 0.02, 0.1 + i * 0.22, z + 0.05], 0xf6f1e7);
+    });
+    b.ball("wood", 0.6, [x, 1.25, z], 0xb5673a, 1, 1.15);
+    b.ball("paint", 0.42, [x, 1.1, z + 0.27], 0xf0dcc0, 1, 1.1);
+    b.ball("wood", 0.5, [x, 1.95, z], 0xb5673a, 1, 0.85);
+    for (const s of [-1, 1]) {
+      b.cyl("paint", 0.21, 0.21, 0.06, [x + s * 0.2, 2, z + 0.43], 0xf6f1e7, [Math.PI / 2, 0, 0], 1, 24);
+      b.cyl("metal", 0.1, 0.1, 0.04, [x + s * 0.19, 2, z + 0.48], 0x0b0b0f, [Math.PI / 2, 0, 0], 1, 20);
+      b.ball("neon", 0.03, [x + s * 0.19 + 0.04, 2.05, z + 0.51], c, glow);
+      b.add("wood", new T.ConeGeometry(0.13, 0.32, 8), [x + s * 0.32, 2.42, z], 0x8a4a2c, [0, 0, -s * 0.3]);
+      b.ball("wood", 0.26, [x + s * 0.56, 1.25, z], 0x8a4a2c, 1, 1.7);
+    }
+    b.add("paint", new T.ConeGeometry(0.09, 0.2, 8), [x, 1.86, z + 0.5], 0xffa21a, [Math.PI, 0, 0]);
+  },
+};
 
 const TW = 1024;
 const SCREEN = 576;
 
-export function createRoom(index: number, mats: Record<Kind, T.Material>, night: boolean, narrow: boolean) {
+export function createRoom(mats: Record<Kind, T.Material>, night: boolean, narrow: boolean) {
   const group = new T.Group();
   const shell = new Bag();
   const bag = new Bag();
@@ -351,7 +432,7 @@ export function createRoom(index: number, mats: Record<Kind, T.Material>, night:
     bag.cyl("metal", 1.9, 2, 0.1, [ox, 0.05, -D + 2], 0x2b2633, undefined, 1, 40);
     bag.add("neon", new T.TorusGeometry(1.92, 0.025, 6, 64), [ox, 0.11, -D + 2], k, [Math.PI / 2, 0, 0], glow);
     const obj = new Bag();
-    PROPS[index % PROPS.length](obj, 0, 0, k, glow);
+    (PROPS[p.key] ?? PROPS.Bookmarkk)(obj, 0, 0, k, glow);
     const o = obj.build(mats);
     o.position.set(ox, 0.1, -D + 2);
 

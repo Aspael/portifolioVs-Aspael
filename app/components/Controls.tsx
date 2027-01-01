@@ -3,7 +3,8 @@
 import { useEffect, useRef, type PointerEvent } from "react";
 import { useLang } from "./LanguageProvider";
 
-/* Controles do passeio: teclado (setas ou A/D, E para agir, Esc para sair) e
+/* Controles do passeio: teclado (setas ou A/D, E para agir,
+   F para a máquina ou o banco, Esc para sair) e
    os mesmos comandos em botões, para celular e mouse. */
 export function Controls({
   label,
@@ -11,7 +12,9 @@ export function Controls({
   disabled,
   onWalk,
   onAction,
+  onProp,
   onBack,
+  pulse,
 }: {
   /** o que o botão de ação faz agora (entrar, sair, código) */
   label: string;
@@ -20,15 +23,19 @@ export function Controls({
   disabled: boolean;
   onWalk: (dir: number) => void;
   onAction: () => void;
+  /** máquina ou banco ao alcance */
+  onProp: () => void;
   onBack: () => void;
+  /** ninguém andou ainda: as setas chamam a atenção */
+  pulse: boolean;
 }) {
   const { t } = useLang();
   const held = useRef<number[]>([]); // direções apertadas; vale a mais recente
 
   // as ações mudam a cada prédio; por referência, a tecla segurada continua valendo
-  const act = useRef({ onAction, onBack });
+  const act = useRef({ onAction, onProp, onBack });
   useEffect(() => {
-    act.current = { onAction, onBack };
+    act.current = { onAction, onProp, onBack };
   });
 
   useEffect(() => {
@@ -50,6 +57,8 @@ export function Controls({
       } else if (e.code === "KeyE" || e.code === "ArrowUp") {
         e.preventDefault();
         if (!e.repeat) act.current.onAction();
+      } else if (e.code === "KeyF") {
+        if (!e.repeat) act.current.onProp();
       } else if (e.code === "Escape") act.current.onBack();
     };
     const up = (e: KeyboardEvent) => {
@@ -89,9 +98,10 @@ export function Controls({
   });
 
   return (
-    <div className="xp-pad">
+    <div className="xp-pad" data-pulse={pulse}>
       <button type="button" className="xp-btn" disabled={disabled} aria-label={t.ui.xpLeft} {...pad(-1)}>
-        ◀
+        <span aria-hidden>◀</span>
+        <small>{t.ui.xpWalk}</small>
       </button>
       <button type="button" className="xp-act" disabled={disabled} onClick={onAction}>
         <kbd>E</kbd>
@@ -101,7 +111,8 @@ export function Controls({
         </span>
       </button>
       <button type="button" className="xp-btn" disabled={disabled} aria-label={t.ui.xpRight} {...pad(1)}>
-        ▶
+        <span aria-hidden>▶</span>
+        <small>{t.ui.xpWalk}</small>
       </button>
     </div>
   );
