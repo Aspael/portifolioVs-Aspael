@@ -240,7 +240,7 @@ export function VNScene({ beat, talking, covered, onOpenHandbook, explore }: { b
   // Cenário 3D no ar? (false = mostra as camadas em PNG)
   const [gl, setGl] = useState(false);
   const places = useMemo(
-    () => getCases(lang).map((c) => ({ title: c.title, summary: c.summary, tone: c.category, category: t.ui.caseCategory[c.category], status: t.ui.status[c.status], stack: c.stack })),
+    () => getCases(lang).map((c) => ({ key: c.repo.split("/").pop()!, title: c.title, summary: c.summary, tone: c.category, category: t.ui.caseCategory[c.category], status: t.ui.status[c.status], stack: c.stack })),
     [lang, t],
   );
   // Até o relógio rodar no navegador, fica a noite (a intro cobre essa troca)

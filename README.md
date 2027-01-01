@@ -7,7 +7,7 @@ Portfólio interativo em formato de visual novel. O visitante anda com o persona
 ## Destaques
 
 - **Cidade 3D procedural** em WebGL, com prédios, rua e texturas gerados no navegador.
-- **Passeio**: `←` `→` (ou `A` `D`) andam, `E` entra no prédio ou abre o código, `Esc` sai. No celular, os mesmos comandos em botões.
+- **Passeio**: `←` `→` (ou `A` `D`) andam, `E` entra no prédio ou abre o código, `Esc` sai. `F` usa a máquina de lanches (contatos, habilidades e experiência) ou senta no banco. No celular, os mesmos comandos em botões.
 - **Uma sala por projeto**, com telão, painéis da stack e um objeto temático.
 - **Dia e noite** conforme a hora de Manaus (noite das 18h às 6h).
 - **Português e inglês**, com a escolha salva no navegador.
@@ -77,10 +77,15 @@ app/
     ├── VNScene.tsx       # cena: personagem, cenário e relógio
     ├── DialogueBox.tsx   # caixa de diálogo
     ├── Handbook.tsx      # tablet com as abas
+    ├── Machine.tsx       # máquina de lanches: contatos, habilidades e experiência
+    ├── Controls.tsx      # teclado e botões do passeio
+    ├── footsteps.ts      # som dos passos
     ├── City3D.tsx        # carrega o motor 3D sob demanda
     └── city/             # motor da cidade
         ├── engine.ts     # cena, câmera e laço de animação
         ├── geometry.ts   # prédios e rua procedurais
+        ├── world.ts      # letreiros e salas dos projetos
+        ├── steps.ts      # poeira dos passos
         ├── wfc.ts        # fachadas por colapso de função de onda
         ├── facade.ts     # mistura de texturas e interiores das janelas
         ├── textures.ts   # texturas PBR procedurais

@@ -5,12 +5,14 @@ import { getCases, profile } from "./data";
 import { HandbookModal, type Tab } from "./components/Handbook";
 import { DialogueBox, type DialogueState } from "./components/DialogueBox";
 import { VNScene } from "./components/VNScene";
+import { MachineModal } from "./components/Machine";
+import { playStep, wakeAudio } from "./components/footsteps";
 import { Controls } from "./components/Controls";
 import { Close3D } from "./components/Art3D";
 import { LangToggle, useLang } from "./components/LanguageProvider";
-import type { City, RoomSpot } from "./components/city/engine";
+import type { City, RoomSpot, StreetProp } from "./components/city/engine";
 
-function Hero({ covered, onOpenHandbook }: { covered: boolean; onOpenHandbook: (tab?: Tab) => void }) {
+function Hero({ covered, onOpenHandbook, onOpenMachine }: { covered: boolean; onOpenHandbook: (tab?: Tab) => void; onOpenMachine: () => void }) {
   const { t, lang } = useLang();
   const cases = useMemo(() => getCases(lang), [lang]);
   // Fala atual da caixa: a cena reage a ela (hologramas, cartões, pulinho do personagem...)
@@ -27,22 +29,35 @@ function Hero({ covered, onOpenHandbook }: { covered: boolean; onOpenHandbook: (
   const [dir, setDir] = useState(0);
   const [face, setFace] = useState(1);
   const [talk, setTalk] = useState(true); // conversa de apresentação na tela
-  const project = cases[room ?? near];
+  const [walked, setWalked] = useState(false); // já descobriu que dá para andar
+  const [streetProp, setProp] = useState<StreetProp>(null);
+  const [sitting, setSitting] = useState(false);
+  const [sound, setSound] = useState(true);
+  // sem 3D, a máquina de lanches é a parada depois do último prédio
+  const prop = near === cases.length ? "machine" : streetProp;
+  const project = cases[room ?? Math.min(near, cases.length - 1)];
 
   const walk = useCallback((d: number) => {
     city.current?.walk(d);
     setDir(d);
     if (!d) return;
+    wakeAudio();
+    setWalked(true);
     setFace(d);
     setTalk(false); // começou a andar: a cidade fica livre
   }, []);
 
   useEffect(() => {
     if (!dir || room !== null) return;
-    const id = window.setInterval(() => {
-      if (!city.current) setNear((n) => (n + dir + cases.length) % cases.length);
-    }, 750);
-    return () => window.clearInterval(id);
+    const next = () => {
+      if (!city.current) setNear((n) => (n + dir + cases.length + 1) % (cases.length + 1));
+    };
+    const first = window.setTimeout(next, 60); // um toque curto já anda um prédio
+    const id = window.setInterval(next, 750);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+    };
   }, [dir, room, cases.length]);
 
   const enterRoom = useCallback((i: number | null) => {
@@ -56,14 +71,36 @@ function Hero({ covered, onOpenHandbook }: { covered: boolean; onOpenHandbook: (
     if (city.current) city.current.leave();
     else enterRoom(null);
   }, [room, enterRoom]);
+  const actOnProp = useCallback(() => {
+    if (room !== null) return;
+    if (sitting) city.current?.sit(false);
+    else if (prop === "machine") onOpenMachine();
+    else if (prop === "bench") {
+      setTalk(false);
+      city.current?.sit(true);
+    }
+  }, [room, sitting, prop, onOpenMachine]);
+  const respawn = useCallback(() => {
+    setFace(1);
+    setSpot(null);
+    setTalk(true); // no ponto de partida, a apresentação volta
+  }, []);
+  const spawn = useCallback(() => {
+    if (city.current) return city.current.spawn();
+    enterRoom(null);
+    setNear(0);
+    respawn();
+  }, [enterRoom, respawn]);
+  const step = useCallback((indoors: boolean) => sound && playStep(indoors), [sound]);
   const action = useCallback(() => {
-    if (room === null) {
+    if (sitting || (room === null && near === cases.length)) actOnProp();
+    else if (room === null) {
       setTalk(false);
       if (city.current) city.current.enter();
       else enterRoom(near);
     } else if (spot === "door") leave();
     else window.open(cases[room].repo, "_blank", "noopener");
-  }, [room, near, spot, cases, leave, enterRoom]);
+  }, [room, near, spot, cases, sitting, leave, enterRoom, actOnProp]);
 
   const inside = room !== null;
   const lines = inside ? [project.summary, `Stack: ${project.stack.join(", ")}.`, t.ui.xpRoom] : t.dialogue;
@@ -76,7 +113,7 @@ function Hero({ covered, onOpenHandbook }: { covered: boolean; onOpenHandbook: (
         talking={talk && dialogue.typing}
         covered={covered}
         onOpenHandbook={onOpenHandbook}
-        explore={{ city, room, walking: dir !== 0, face, dark, free: !talk || inside, onNear: setNear, onRoom: enterRoom, onSpot: setSpot, onFade: setDark }}
+        explore={{ city, room, walking: dir !== 0, face, dark, free: !talk || inside, onNear: setNear, onRoom: enterRoom, onSpot: setSpot, onProp: setProp, onSit: setSitting, onSpawn: respawn, onStep: step, onFade: setDark }}
       />
 
       {/* Título só para leitores de tela e buscadores (a página precisa de um h1) */}
@@ -97,19 +134,32 @@ function Hero({ covered, onOpenHandbook }: { covered: boolean; onOpenHandbook: (
             onChange={setDialogue}
           />
         )}
+        {!walked && <p className="xp-hint">{t.ui.xpHint}</p>}
         <div className="relative mt-4 flex items-center md:justify-end">
           <Controls
-            label={!inside ? t.ui.xpEnter : spot === "door" ? t.ui.xpLeave : t.ui.xpCode}
-            title={project.title}
+            label={sitting ? t.ui.xpStand : !inside && near === cases.length ? t.ui.xpMachine : !inside ? t.ui.xpEnter : spot === "door" ? t.ui.xpLeave : t.ui.xpCode}
+            title={sitting ? t.ui.xpBench : !inside && near === cases.length ? t.ui.machineTitle : project.title}
             disabled={covered || dark}
             onWalk={walk}
             onAction={action}
+            onProp={actOnProp}
             onBack={leave}
+            pulse={!walked}
           />
           {!talk && (
-            <button type="button" className="xp-talk" onClick={() => setTalk(true)}>
-              {t.ui.xpTalk}
-            </button>
+            <div className="xp-float">
+              <button type="button" className="xp-chip xp-sound" aria-pressed={sound} aria-label={t.ui.xpSound} title={t.ui.xpSound} onClick={() => setSound(!sound)}>
+                {sound ? "🔊" : "🔇"}
+              </button>
+              <button type="button" className="xp-chip" disabled={dark} onClick={spawn}>
+                ↺ {t.ui.xpSpawn}
+              </button>
+              {!inside && !sitting && streetProp && (
+                <button type="button" className="xp-chip xp-prop" disabled={dark} onClick={actOnProp}>
+                  <kbd>F</kbd> {streetProp === "machine" ? t.ui.xpMachine : t.ui.xpSit}
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -121,16 +171,20 @@ export default function Home() {
   // Aba com que o Handbook abre; null = fechado
   const [handbook, setHandbook] = useState<Tab | null>(null);
   const openHandbook = useCallback((tab: Tab = "profile") => setHandbook(tab), []);
+  const [machine, setMachine] = useState(false);
+  const openMachine = useCallback(() => setMachine(true), []);
+  const closeMachine = useCallback(() => setMachine(false), []);
   const closeHandbook = useCallback(() => setHandbook(null), []);
 
   return (
     <>
       <LangToggle />
       <main>
-        <Hero covered={handbook !== null} onOpenHandbook={openHandbook} />
+        <Hero covered={handbook !== null || machine} onOpenHandbook={openHandbook} onOpenMachine={openMachine} />
       </main>
 
       {handbook && <HandbookModal tab={handbook} onClose={closeHandbook} />}
+      {machine && <MachineModal onClose={closeMachine} />}
     </>
   );
 }

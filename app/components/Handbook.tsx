@@ -8,7 +8,7 @@ import { ExternalIcon } from "./ProfileIcons";
 import { GithubIcon, LinkedinIcon, MailIcon } from "./SocialIcons";
 import { SkillBullets } from "./SkillBullets";
 
-export type Tab = "profile" | "skills" | "cases" | "contact";
+export type Tab = "profile" | "skills" | "cases" | "work" | "contact";
 
 // Idade calculada a partir da data de nascimento (YYYY-MM-DD), com base na data de hoje
 function ageFrom(iso: string) {
@@ -165,6 +165,9 @@ const stackIcon: Record<string, string> = {
   LLMs: "llms",
   "Node.js": "nodedotjs",
   Jupyter: "jupyter",
+  LangChain: "langchain",
+  MCP: "agents",
+  CLI: "linux",
 };
 
 function CasesPanel() {
@@ -278,8 +281,30 @@ function CasesPanel() {
   );
 }
 
+/* ---------------- Aba: Experiência ---------------- */
+export function ExperiencePanel() {
+  const { t } = useLang();
+  return (
+    <div className="p-4 sm:p-6">
+      <PanelTitle>{t.ui.workTitle.toUpperCase()}</PanelTitle>
+      <ol className="grid gap-4">
+        {t.experience.map((x, i) => (
+          <li key={x.org} className="hb-item flex items-center gap-4 rounded-lg border-2 border-pop/40 bg-ink/50 p-4" style={idx(i)}>
+            <Art3D name={x.icon} size={200} className="size-20 shrink-0 sm:size-24" />
+            <div className="min-w-0">
+              <p className="font-display text-3xl leading-none tracking-wide text-acid uppercase sm:text-4xl">{x.org}</p>
+              <p className="mt-2 font-vt text-2xl leading-tight">{x.role}</p>
+              {(x.place || x.period) && <p className="font-vt text-lg leading-tight text-paper/60">{[x.place, x.period].filter(Boolean).join(" · ")}</p>}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 /* ---------------- Aba: Contato ---------------- */
-function ContactPanel() {
+export function ContactPanel() {
   const { t } = useLang();
   const links = [
     { label: "LINKEDIN", sub: "/in/george-lucas-leitao", href: profile.linkedin, Icon: LinkedinIcon },
@@ -351,6 +376,7 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
     { id: "profile", label: t.ui.tabProfile, art: "badge" },
     { id: "skills", label: t.ui.skillsTitle, art: "drum" },
     { id: "cases", label: t.ui.casesTitle, art: "folder" },
+    { id: "work", label: t.ui.workTitle, art: "laptop" },
     { id: "contact", label: t.ui.contact, art: "dish" },
   ];
   const current = tabs.find((x) => x.id === tab)!;
@@ -439,6 +465,7 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
                 {tab === "profile" && <ProfilePanel booted={booted} onGo={go} />}
                 {tab === "skills" && <SkillBullets />}
                 {tab === "cases" && <CasesPanel />}
+                {tab === "work" && <ExperiencePanel />}
                 {tab === "contact" && <ContactPanel />}
               </div>
             </div>
@@ -471,6 +498,19 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
    Fecha no botão, no Esc ou clicando fora do aparelho. */
 export function HandbookModal({ tab, onClose }: { tab: Tab; onClose: () => void }) {
   const { t } = useLang();
+  return (
+    <Modal label={t.ui.profileTitle} onClose={onClose} width="max-w-6xl">
+      {/* "reveal" ligado: o aparelho liga como uma TV toda vez que abre */}
+      <div className="reveal pt-8" data-shown="true">
+        <Handbook initialTab={tab} />
+      </div>
+    </Modal>
+  );
+}
+
+/** Janela por cima da página (tablet e máquina de lanches) */
+export function Modal({ label, onClose, width, children }: { label: string; onClose: () => void; width: string; children: ReactNode }) {
+  const { t } = useLang();
 
   useEffect(() => {
     // devolve o foco a quem abriu (o tablet) e trava a rolagem da página
@@ -491,17 +531,14 @@ export function HandbookModal({ tab, onClose }: { tab: Tab; onClose: () => void 
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={t.ui.profileTitle}
+      aria-label={label}
       className="hb-modal fixed inset-0 z-[80] overflow-y-auto bg-ink/85 backdrop-blur-sm"
       onClick={onClose}
     >
       <div className="flex min-h-full items-center justify-center p-3 sm:p-8">
-        <div className="hb-modal-body relative w-full max-w-6xl" onClick={(e) => e.stopPropagation()}>
+        <div className={`hb-modal-body relative w-full ${width}`} onClick={(e) => e.stopPropagation()}>
           <Close3D label={t.ui.vnClose} onClick={onClose} className="absolute -top-2 right-1 z-10 sm:-top-6 sm:-right-3" autoFocus />
-          {/* "reveal" ligado: o aparelho liga como uma TV toda vez que abre */}
-          <div className="reveal pt-8" data-shown="true">
-            <Handbook initialTab={tab} />
-          </div>
+          {children}
         </div>
       </div>
     </div>
