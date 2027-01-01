@@ -1427,6 +1427,32 @@ body::after {
 .vn[data-gl="true"] .vn-vignette {
   background: linear-gradient(to bottom, transparent 82%, rgb(5 2 10 / 0.45));
 }
+/* Reserva do 3D. No celular: camadas em PNG (.vn-flat). Em telas largas: foto
+   da própria cena, que também fica por baixo enquanto o canvas aparece.
+   Se o visual da cidade mudar, refaça public/3d/still-*.webp. */
+.vn-still {
+  display: none;
+}
+.vn-flat {
+  display: contents;
+}
+@media (min-width: 768px) {
+  .vn-still {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: url(/3d/still-night.webp) center / cover;
+  }
+  .vn[data-time="day"] .vn-still {
+    background-image: url(/3d/still-day.webp);
+  }
+  .vn-flat {
+    display: none;
+  }
+  .vn .vn-vignette {
+    background: linear-gradient(to bottom, transparent 82%, rgb(5 2 10 / 0.45));
+  }
+}
 /* com o 3D no ar, o personagem é desenhado dentro da cena */
 .vn[data-gl="true"] .vn-sprite {
   visibility: hidden;

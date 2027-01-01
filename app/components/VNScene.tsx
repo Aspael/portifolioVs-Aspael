@@ -17,7 +17,8 @@ import { City3D } from "./City3D";
 
    O cenário é 3D em tempo real (City3D + pasta city/). As camadas em PNG
    abaixo aparecem até ele carregar e ficam como reserva nos aparelhos sem
-   WebGL.
+   WebGL. Em telas largas a reserva é uma foto da própria cena 3D (.vn-still):
+   no PC os shaders demoram a compilar e a cidade antiga ficava à mostra.
 
    O personagem caminha sem sair do lugar; quem anda é o cenário: cidades
    e rua deslizam para a esquerda, cada uma numa velocidade (as de trás mais
@@ -283,10 +284,12 @@ export function VNScene({ beat, talking, covered, onOpenHandbook }: { beat: numb
 
   return (
     <div ref={root} className="vn absolute inset-0 -z-10 overflow-hidden" data-beat={beat} data-paused={paused || covered} data-time={period} data-gl={gl}>
+      <div className="vn-still" aria-hidden />
       {night !== null && <City3D night={night} paused={paused || covered} onStatus={setGl} />}
       <div className="vn-cam absolute inset-0">
         {!gl && (
           <>
+        <div className="vn-flat">
         {/* céu: estrelas (noite) e nuvens + pássaros (dia) */}
         <div className="vn-layer vn-sky" style={layer(3)}>
           <div className="vn-night-only">
@@ -339,6 +342,7 @@ export function VNScene({ beat, talking, covered, onOpenHandbook }: { beat: numb
         {/* rua: grade, postes e calçada */}
         <div className="vn-layer" style={layer(28)}>
           <Street />
+        </div>
         </div>
 
         {/* partículas de trás */}
@@ -403,7 +407,7 @@ export function VNScene({ beat, talking, covered, onOpenHandbook }: { beat: numb
         )}
 
         {/* raio de sol varrendo a cena (dia) */}
-        {!gl && <div className="vn-sunbeam vn-day-only" />}
+        {!gl && <div className="vn-flat"><div className="vn-sunbeam vn-day-only" /></div>}
 
         {/* vinheta e faixas de cinema */}
         <div className="vn-vignette" />
