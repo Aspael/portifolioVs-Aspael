@@ -1594,3 +1594,13 @@ body::after {
   animation: vn-twinkle 1.6s ease-in-out infinite;
 }
 
+/* sombra sólida da caixa de diálogo (o recorte da caixa cortava a box-shadow) */
+.dlg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  translate: 9px 10px;
+  background: var(--color-blood);
+  clip-path: polygon(2% 0, 100% 0, 98% 100%, 0 100%);
+}
+
