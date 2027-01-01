@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { useLang } from "./LanguageProvider";
 import { profile, type Lang } from "../data";
 import type { Tab } from "./Handbook";
+import { Art3D, type Art } from "./Art3D";
 
 /* ============================================================
    Cena de visual novel da seção inicial.
@@ -256,26 +257,20 @@ function Character() {
   );
 }
 
-/* ---------------- Ícones grandes de sol e lua (placa) ---------------- */
+/* ---------------- Sol e lua 3D da placa ---------------- */
 function SunIcon() {
   return (
-    <svg viewBox="0 0 48 48" className="vn-icon vn-icon-sun" aria-hidden>
-      <g className="vn-icon-rays">
-        {Array.from({ length: 8 }, (_, i) => (
-          <rect key={i} x="22" y="1" width="4" height="9" rx="2" transform={`rotate(${i * 45} 24 24)`} />
-        ))}
-      </g>
-      <circle cx="24" cy="24" r="10" />
-    </svg>
+    <span className="vn-icon">
+      <Art3D name="rays" size={96} className="vn-icon-rays" />
+      <Art3D name="sun" size={48} className="vn-icon-core" />
+    </span>
   );
 }
 function MoonIcon() {
   return (
-    <svg viewBox="0 0 48 48" className="vn-icon vn-icon-moon" aria-hidden>
-      <path d="M31 6 A18 18 0 1 0 42 33 A14 14 0 1 1 31 6 Z" />
-      <circle cx="40" cy="10" r="1.8" className="vn-icon-star" />
-      <circle cx="44" cy="20" r="1.2" className="vn-icon-star" style={{ animationDelay: "0.8s" }} />
-    </svg>
+    <span className="vn-icon">
+      <Art3D name="moon" size={80} className="h-full w-full" />
+    </span>
   );
 }
 
@@ -385,19 +380,11 @@ export function VNScene({ beat, talking, onOpenHandbook }: { beat: number; talki
 
         <div className="vn-layer vn-day-only" style={layer(8)}>
           {clouds.map((c, i) => (
-            <svg
+            <div
               key={i}
-              viewBox="0 0 120 52"
               className="vn-cloud"
               style={{ top: `${c.y}%`, width: `${Math.round(c.s * 220)}px`, animationDuration: `${c.dur}s`, animationDelay: `${c.delay}s` }}
-              aria-hidden
-            >
-              <rect x="14" y="30" width="92" height="20" rx="10" className="vn-cloud-base" />
-              <circle cx="36" cy="32" r="17" />
-              <circle cx="60" cy="22" r="21" />
-              <circle cx="86" cy="31" r="16" />
-              <rect x="14" y="30" width="92" height="20" rx="10" />
-            </svg>
+            />
           ))}
           {birds.map((b, i) => (
             <span key={i} className="vn-bird" style={{ top: `${b.y}%`, animationDuration: `${b.dur}s`, animationDelay: `${b.delay}s`, scale: b.s } as CSSProperties}>
