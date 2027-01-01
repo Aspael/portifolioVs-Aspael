@@ -336,3 +336,40 @@ function vending(b: Bag, v: number, z: number, body: number, glow: number, night
   b.box("neon", 0.07, 0.05, 0.01, [v + 0.4, 1.48, z + 0.47], NEON.glitch, undefined, night ? 4 : 1);
   b.ball("neon", 0.025, [v + 0.4, 1.12, z + 0.45], NEON.acid, night ? 6 : 2);
 }
+
+/** Clipmap de geometria: anéis de malha em volta da calçada, cada um com o
+    dobro do tamanho e metade da resolução do anterior. Perto da câmera o chão
+    tem triângulos de 12 cm; a 100 m, de 4 m. A altura vem dos mipmaps do
+    ruído, na escala de cada anel (feito no vertex shader do chão). */
+export const CLIP = { z: -9, half: 32, cell: 0.125, levels: 6 };
+export function clipmap() {
+  const pos: number[] = [];
+  const cell: number[] = [];
+  const idx: number[] = [];
+  const n = CLIP.half;
+  for (let l = 0; l < CLIP.levels; l++) {
+    const s = CLIP.cell * 2 ** l;
+    const base = pos.length / 3;
+    for (let j = -n; j <= n; j++)
+      for (let i = -n; i <= n; i++) {
+        pos.push(i * s, -j * s, 0);
+        cell.push(s);
+      }
+    const hole = l ? n / 2 - 2 : 0; // sobra de 2 células: os anéis nunca abrem fresta
+    const w = 2 * n + 1;
+    for (let j = -n; j < n; j++) {
+      if (CLIP.z + (j + 1) * s > 2 + s) continue; // atrás da câmera
+      for (let i = -n; i < n; i++) {
+        if (i >= -hole && i < hole && j >= -hole && j < hole) continue;
+        const a = base + (j + n) * w + i + n;
+        idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1);
+      }
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new T.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 2 ? 1 : 0)), 3));
+  g.setAttribute("cell", new T.Float32BufferAttribute(cell, 1));
+  g.setIndex(idx);
+  return g;
+}

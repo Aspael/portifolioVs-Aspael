@@ -1,6 +1,6 @@
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
-import { buildRow, buildStreet, LAMP, LAMP_X, NEON, STREET, type Kind } from "./geometry";
+import { buildRow, buildStreet, CLIP, clipmap, LAMP, LAMP_X, NEON, STREET, type Kind } from "./geometry";
 import { createPost, GRADE } from "./post";
 import { facadeTextures, grainNormal, machineTextures, moonTexture, noiseTexture, seeded, woodTextures } from "./textures";
 
@@ -64,6 +64,7 @@ void main(){
    (cena espelhada) é esticado na vertical como em asfalto úmido. */
 const GROUND = {
   name: "Ground",
+  // relevo: meio da rua abaulado, sarjetas e buracos onde a água junta
   uniforms: {
     ...T.UniformsUtils.clone(T.UniformsLib.lights),
     grain: { value: null },
@@ -83,12 +84,29 @@ const GROUND = {
     #define HAS_NORMAL
     #include <common>
     #include <shadowmap_pars_vertex>
+    attribute float cell;
+    uniform sampler2D noise; uniform float scroll;
     uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW;
+    float terrain(vec2 p, float lod){
+      vec4 n = textureLod(noise, p * vec2(.0625, .11), lod);
+      float road = smoothstep(9.35, 9.5, p.y) * (1. - smoothstep(15.4, 15.6, p.y));
+      float crown = -.05 * pow(abs(p.y - 12.5) / 3.1, 2.);
+      float pot = smoothstep(.47, .62, n.r * .75 + n.g * .25);
+      return road * crown - pot * mix(.018, .05, road) + (n.b - .5) * .012;
+    }
     void main(){
       #include <beginnormal_vertex>
       #include <defaultnormal_vertex>
-      vUv = textureMatrix * vec4(position, 1.);
-      vec4 worldPosition = modelMatrix * vec4(position, 1.);
+      // clipmap: cada anel anda preso à sua própria grade, então os vértices
+      // ficam parados no terreno; na borda ele se funde com o anel seguinte
+      vec3 g = position;
+      g.x -= mod(scroll, cell);
+      vec2 tp = vec2(g.x + scroll, -(${CLIP.z.toFixed(1)} - g.y));
+      float edge = max(abs(position.x), abs(position.y)) / (cell * ${CLIP.half.toFixed(1)});
+      float lod = max(0., log2(cell / .0625)) + smoothstep(.65, .92, edge);
+      vUv = textureMatrix * vec4(g, 1.);
+      g.z = terrain(tp, lod) * (1. - smoothstep(40., 70., tp.y)) - .0015 * log2(cell / ${CLIP.cell});
+      vec4 worldPosition = modelMatrix * vec4(g, 1.);
       vec4 mvPosition = viewMatrix * worldPosition;
       vW = worldPosition.xyz;
       gl_Position = projectionMatrix * mvPosition;
@@ -114,7 +132,13 @@ const GROUND = {
       float joint = smoothstep(.488, .475, max(f.x * 1.0, f.y * 1.0));
       float tint = fract(sin(dot(floor(s), vec2(12.98,78.2))) * 437.5);
       vec3 slab = mix(mix(vec3(.30,.25,.36), vec3(.055,.038,.075), night), mix(vec3(.38,.33,.43), vec3(.085,.055,.11), night), tint) * (.72 + n2.b * .5) * mix(.25, 1., joint);
+      // mistura de texturas pela altura: asfalto liso, brita exposta e musgo
+      float grit = texture2D(noise, p * 1.9).b;
+      float worn = smoothstep(.44, .60, n2.r + (grit - .5) * .5);
+      float moss = smoothstep(.56, .70, n1.g * .6 + (1. - joint) * .30 + grit * .22) * (1. - road);
+      slab = mix(slab, mix(vec3(.20,.27,.14), vec3(.030,.040,.030), night) * (.6 + grit * .8), moss * .8);
       vec3 tar = mix(vec3(.085,.08,.10), vec3(.018,.015,.026), night) * (.6 + n2.b * .9);
+      tar = mix(tar, mix(vec3(.19,.175,.19), vec3(.042,.034,.052), night) * (.35 + grit * 1.3), worn * .8);
       float dash = road * smoothstep(.09, .07, abs(p.y - 12.5)) * step(fract(p.x / 4.), .55);
       tar = mix(tar, mix(vec3(.75,.62,.18), vec3(.30,.22,.05), night), dash * (.55 + n2.g * .5));
       vec3 base = mix(slab, tar, road);
@@ -124,6 +148,9 @@ const GROUND = {
       base *= 1. - wet * .45;
       // relevo do piso (mapa de normais) e sombras suaves
       vec3 gn = texture2D(grain, p * .9).xyz * 2. - 1.;
+      // inclinação do relevo (a mesma altura que move os vértices)
+      vec2 sl = vec2(texture2D(noise, (p + vec2(.12, 0.)) * vec2(.0625, .11)).r, texture2D(noise, (p + vec2(0., .12)) * vec2(.0625, .11)).r) - n1.r;
+      gn.xy += vec2(sl.x, -sl.y) * 3.;
       vec3 N = normalize(vec3(gn.x * (1. - puddle * .9), 1.1, -gn.y * (1. - puddle * .9)));
       float sh = getShadowMask();
       // luz dos postes / do sol
@@ -326,9 +353,10 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   scene.add(orb);
 
   /* ---- chão com reflexo ---- */
-  const ground = keep(new Reflector(keep(new T.PlaneGeometry(260, 130)), { shader: GROUND, textureWidth: 512, textureHeight: 288, multisample: 0, clipBias: 0.002 }));
+  const ground = keep(new Reflector(keep(clipmap()), { shader: GROUND, textureWidth: 512, textureHeight: 288, multisample: 0, clipBias: 0.002 }));
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(0, 0, -63);
+  ground.position.set(0, 0, CLIP.z);
+  ground.frustumCulled = false;
   const gu = (ground.material as T.ShaderMaterial).uniforms;
   gu.noise.value = noise;
   gu.grain.value = grain;
