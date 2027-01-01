@@ -76,24 +76,30 @@ function Chips<T extends string | number>({ options, value, onChange }: { option
 }
 
 /* ---------------- Aba: Perfil ---------------- */
-function ProfilePanel({ booted }: { booted: boolean }) {
+function ProfilePanel({ booted, onGo }: { booted: boolean; onGo: (tab: Tab) => void }) {
   const { t } = useLang();
   // Calculada no navegador: a página é estática, então a idade não fica "congelada" na data do build
   const [age, setAge] = useState<number | null>(null);
   useEffect(() => setAge(ageFrom(profile.birthDate)), []);
 
-  const fields: { icon: ReactNode; label: string; value: string; tone?: "hate" | "idea" }[] = [
-    { icon: <AgeIcon />, label: t.ui.fAge, value: age === null ? "··" : `${age} ${t.ui.ageUnit}` },
-    { icon: <PinIcon />, label: t.ui.fLocation, value: t.location },
-    { icon: <CodeIcon />, label: t.ui.fRole, value: t.area },
-    ...(t.education ? [{ icon: <CapIcon />, label: t.ui.fEducation, value: t.education }] : []),
-    { icon: <SparkIcon />, label: t.ui.fInterests, value: t.interests },
-    { icon: <IdeaIcon />, label: t.ui.fLikes, value: t.likes, tone: "idea" },
-    { icon: <BanIcon />, label: t.ui.fDislikes, value: t.dislikes, tone: "hate" },
+  const fields: { icon: Art; label: string; value: string; tone?: "hate" | "idea" }[] = [
+    { icon: "cake", label: t.ui.fAge, value: age === null ? "··" : `${age} ${t.ui.ageUnit}` },
+    { icon: "pin", label: t.ui.fLocation, value: t.location },
+    { icon: "laptop", label: t.ui.fRole, value: t.area },
+    ...(t.education ? [{ icon: "cap" as const, label: t.ui.fEducation, value: t.education }] : []),
+    { icon: "brain", label: t.ui.fInterests, value: t.interests },
+    { icon: "bulb", label: t.ui.fLikes, value: t.likes, tone: "idea" },
+    { icon: "ban", label: t.ui.fDislikes, value: t.dislikes, tone: "hate" },
+  ];
+
+  const shortcuts: { tab: Tab; label: string; art: Art }[] = [
+    { tab: "skills", label: t.ui.skillsTitle, art: "drum" },
+    { tab: "cases", label: t.ui.casesTitle, art: "folder" },
+    { tab: "contact", label: t.ui.contact, art: "dish" },
   ];
 
   return (
-    <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       {/* ficha do nome (sem foto) */}
       <div className="self-start">
         <PanelTitle>{t.ui.fName}</PanelTitle>
@@ -101,6 +107,24 @@ function ProfilePanel({ booted }: { booted: boolean }) {
           <p className="font-pixel text-[8px] tracking-widest text-pop">@{profile.handle.toUpperCase()}</p>
           <h3 className="mt-2 font-display text-4xl leading-none tracking-wide uppercase sm:text-5xl">{profile.name}</h3>
           <p className="mt-3 font-vt text-xl leading-tight text-paper/80">{t.role}</p>
+        </div>
+
+        {/* bancada 3D: robô, notebook e chip */}
+        <div className="hb-item hb-desk mt-4" style={idx(1)} aria-hidden>
+          <Art3D name="robot" size={260} className="hb-desk-robot" />
+          <Art3D name="laptop" size={260} className="hb-desk-laptop" />
+          <Art3D name="chip" size={160} className="hb-desk-chip" />
+          <Art3D name="brain" size={128} className="hb-desk-spark" />
+        </div>
+
+        {/* atalhos para as outras abas */}
+        <div className="mt-4 grid grid-cols-3 gap-3">
+          {shortcuts.map((s, i) => (
+            <button key={s.tab} type="button" onClick={() => onGo(s.tab)} style={idx(2 + i)} className="hb-item hb-key group">
+              <Art3D name={s.art} size={128} className="size-14 transition-transform group-hover:-translate-y-1 group-hover:scale-110 sm:size-16" />
+              <span className="font-pixel text-[6px] uppercase sm:text-[8px]">{s.label}</span>
+            </button>
+          ))}
         </div>
       </div>
 
@@ -113,13 +137,7 @@ function ProfilePanel({ booted }: { booted: boolean }) {
               style={idx(i)}
               className={`${booted ? "hb-item" : "hb-row"} group flex items-center gap-3 border-b border-paper/10 px-3 py-2.5 transition-colors last:border-b-0 odd:bg-paper/[0.04] hover:bg-pop hover:text-ink`}
             >
-              <span
-                className={`hb-neon grid size-9 shrink-0 place-items-center rounded-md group-hover:bg-ink ${
-                  f.tone === "hate" ? "text-blood" : f.tone === "idea" ? "hb-idea text-acid" : "text-pop"
-                }`}
-              >
-                {f.icon}
-              </span>
+              <Art3D name={f.icon} size={96} className="size-10 shrink-0 transition-transform group-hover:scale-125 group-hover:-rotate-6" />
               <div className="min-w-0 flex-1">
                 <p className={`font-pixel text-[8px] leading-relaxed group-hover:text-ink ${f.tone === "hate" ? "text-blood" : "text-pop"}`}>
                   {f.label}
@@ -433,7 +451,7 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
                 aria-labelledby={`hb-tab-${tab}`}
                 className={`relative md:min-h-[460px] ${booted ? "hb-switch" : ""}`}
               >
-                {tab === "profile" && <ProfilePanel booted={booted} />}
+                {tab === "profile" && <ProfilePanel booted={booted} onGo={go} />}
                 {tab === "skills" && <SkillBullets />}
                 {tab === "cases" && <CasesPanel />}
                 {tab === "contact" && <ContactPanel />}

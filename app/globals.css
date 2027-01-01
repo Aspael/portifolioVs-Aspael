@@ -509,6 +509,27 @@ body::after {
   translate: 0 5px;
   box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.16), 0 1px 0 var(--color-pop);
 }
+/* bancada 3D do perfil */
+.hb-desk {
+  position: relative;
+  height: 190px;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 2px solid rgb(255 47 142 / 0.4);
+  background:
+    linear-gradient(to top, var(--color-pop) 0 30px, var(--color-ink) 30px 34px, transparent 34px),
+    radial-gradient(rgb(255 47 142 / 0.35) 1.3px, transparent 1.8px) 0 0 / 11px 11px,
+    #1b1223;
+}
+.hb-desk img {
+  position: absolute;
+  height: auto;
+}
+.hb-desk-robot { width: 138px; left: 8%; bottom: 16px; }
+.hb-desk-laptop { width: 138px; left: 50%; bottom: -4px; translate: -40% 0; }
+.hb-desk-chip { width: 76px; right: 7%; top: 14px; animation: vn-float 2.6s ease-in-out infinite alternate; }
+.hb-desk-spark { width: 46px; left: 50%; top: 12px; animation: vn-float 2s ease-in-out infinite alternate; }
+
 .hb-screen {
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 0.05),
