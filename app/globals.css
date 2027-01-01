@@ -8,7 +8,7 @@
   --color-acid: #ffe600;
   --color-glitch: #19e6ff;
 
-  --font-display: var(--nf-anton), Impact, "Arial Narrow", sans-serif;
+  --font-display: var(--nf-strike), Impact, "Arial Narrow", sans-serif;
   --font-text: var(--nf-text), "Hiragino Sans", "Segoe UI", sans-serif;
   --font-code: var(--nf-code), ui-monospace, monospace;
   --font-pixel: var(--nf-pixel), ui-monospace, monospace;
@@ -1224,26 +1224,180 @@ body::after {
     radial-gradient(ellipse at 50% 55%, transparent 55%, rgb(0 0 0 / 0.6));
 }
 
-/* botão de fechar (Handbook) */
-.vn-menu-btn {
+/* fechar / sair: só o X em 3D */
+.close3d {
+  width: clamp(56px, 6vw, 76px);
+  aspect-ratio: 1;
+  cursor: pointer;
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.5));
+  transition: transform 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.close3d:hover,
+.close3d:focus-visible {
+  transform: rotate(90deg) scale(1.12);
+}
+.close3d:focus-visible {
+  outline: 3px solid var(--color-acid);
+  border-radius: 50%;
+}
+.close3d:active {
+  transform: rotate(90deg) scale(0.94);
+}
+
+/* nome em letras recortadas (CutText) */
+.cut {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 18px 3px 10px;
-  font-family: var(--font-display);
-  font-size: 15px;
-  letter-spacing: 0.18em;
-  color: var(--color-paper);
-  background: rgb(11 11 15 / 0.85);
-  border: 1px solid rgb(246 241 231 / 0.25);
-  clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%);
-  transition: background 0.15s, color 0.15s, transform 0.15s;
+  gap: 1px;
+  line-height: 1.1;
 }
-.vn-menu-btn:hover,
-.vn-menu-btn:focus-visible {
+.cut > span {
+  display: inline-block;
+}
+.cut-inv {
+  padding: 0 3px;
+  color: var(--color-pop);
+  background: var(--color-ink);
+  clip-path: polygon(4% 6%, 100% 0, 94% 96%, 0 100%);
+}
+.cut-gap {
+  width: 0.32em;
+}
+
+/* ---------- Passeio pela cidade ---------- */
+.xp-pad {
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  gap: 10px;
+  max-width: 30rem;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.xp-btn,
+.xp-act,
+.xp-talk {
+  font-family: var(--font-display);
   color: var(--color-ink);
+  background: var(--color-paper);
+  border: 3px solid var(--color-ink);
+  border-radius: 12px;
+  box-shadow: 0 5px 0 var(--color-blood);
+  cursor: pointer;
+  transition: transform 0.08s, box-shadow 0.08s, background 0.15s;
+}
+.xp-btn {
+  width: 66px;
+  min-height: 58px;
+  font-size: 24px;
+  touch-action: none; /* segurar o botão não rola nem dá zoom na página */
+  -webkit-touch-callout: none;
+}
+.xp-act {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 4px 12px;
   background: var(--color-pop);
-  transform: translateY(-2px);
+  touch-action: manipulation;
+}
+.xp-act > span {
+  display: grid;
+  min-width: 0;
+  text-align: left;
+}
+.xp-act b {
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+}
+.xp-act small {
+  overflow: hidden;
+  font-family: var(--font-text);
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xp-act kbd {
+  padding: 1px 8px;
+  color: var(--color-paper);
+  background: var(--color-ink);
+  border-radius: 6px;
+}
+/* fora da fileira: se empurrasse as setas, elas sairiam de baixo do dedo */
+.xp-talk {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 14px);
+  padding: 4px 14px;
+  min-height: 46px;
+  background: var(--color-acid);
+}
+.xp-btn:hover,
+.xp-act:hover,
+.xp-btn:focus-visible,
+.xp-act:focus-visible {
+  background: var(--color-acid);
+}
+.xp-btn:active,
+.xp-act:active,
+.xp-talk:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--color-blood);
+}
+.xp-close {
+  position: absolute;
+  z-index: 10;
+  top: 5.5rem;
+  right: 1.5rem;
+}
+@media (hover: none) {
+  .xp-act kbd { display: none; }
+}
+/* passagem pela porta */
+.vn-fade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #050308;
+  opacity: 0;
+  transition: opacity 0.28s;
+}
+.vn-fade[data-on="true"] {
+  opacity: 1;
+}
+/* passeando, o personagem fica menor: a porta e o letreiro aparecem */
+.vn-char {
+  transition: height 0.5s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+.vn[data-free="true"] .vn-char {
+  height: min(58%, 520px);
+}
+@media (max-width: 767px) {
+  .vn[data-free="true"] .vn-char {
+    height: 36%;
+  }
+}
+/* parado: cenário e pernas param; para a esquerda, tudo se inverte */
+.vn[data-walk="false"] :is(.vn-city, .vn-street-move) {
+  animation-play-state: paused;
+}
+.vn[data-walk="false"] .vn-sprite-sheet {
+  animation: none;
+}
+.vn[data-dir="-1"] :is(.vn-city, .vn-street-move) {
+  animation-direction: reverse;
+}
+.vn[data-dir="-1"] .vn-char-hop {
+  scale: -1 1;
+}
+.vn[data-dir="-1"] .vn-tablet {
+  left: 0;
 }
 /* celular: personagem centralizado atrás da caixa, palco no topo */
 @media (max-width: 767px) {

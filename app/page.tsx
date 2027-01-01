@@ -1,36 +1,117 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { profile } from "./data";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getCases, profile } from "./data";
 import { HandbookModal, type Tab } from "./components/Handbook";
 import { DialogueBox, type DialogueState } from "./components/DialogueBox";
 import { VNScene } from "./components/VNScene";
+import { Controls } from "./components/Controls";
+import { Close3D } from "./components/Art3D";
 import { LangToggle, useLang } from "./components/LanguageProvider";
+import type { City, RoomSpot } from "./components/city/engine";
 
 function Hero({ covered, onOpenHandbook }: { covered: boolean; onOpenHandbook: (tab?: Tab) => void }) {
   const { t, lang } = useLang();
+  const cases = useMemo(() => getCases(lang), [lang]);
   // Fala atual da caixa: a cena reage a ela (hologramas, cartões, pulinho do personagem...)
   const [dialogue, setDialogue] = useState<DialogueState>({ index: 0, typing: true });
 
+  /* Passeio. Com o 3D no ar quem manda é o motor (city), que avisa onde o
+     personagem está; sem 3D, andar troca o prédio em frente e entrar mostra o
+     projeto na caixa de diálogo. */
+  const city = useRef<City | null>(null);
+  const [near, setNear] = useState(0); // projeto do prédio em frente
+  const [room, setRoom] = useState<number | null>(null); // dentro de qual projeto
+  const [spot, setSpot] = useState<RoomSpot>(null);
+  const [dark, setDark] = useState(false);
+  const [dir, setDir] = useState(0);
+  const [face, setFace] = useState(1);
+  const [talk, setTalk] = useState(true); // conversa de apresentação na tela
+  const project = cases[room ?? near];
+
+  const walk = useCallback((d: number) => {
+    city.current?.walk(d);
+    setDir(d);
+    if (!d) return;
+    setFace(d);
+    setTalk(false); // começou a andar: a cidade fica livre
+  }, []);
+
+  useEffect(() => {
+    if (!dir || room !== null) return;
+    const id = window.setInterval(() => {
+      if (!city.current) setNear((n) => (n + dir + cases.length) % cases.length);
+    }, 750);
+    return () => window.clearInterval(id);
+  }, [dir, room, cases.length]);
+
+  const enterRoom = useCallback((i: number | null) => {
+    setRoom(i);
+    setSpot(i !== null && city.current ? "door" : null); // sem 3D não há porta: o botão abre o código e o X sai
+    setFace(1);
+    setTalk(i !== null); // ao entrar, ele apresenta o projeto
+  }, []);
+  const leave = useCallback(() => {
+    if (room === null) return;
+    if (city.current) city.current.leave();
+    else enterRoom(null);
+  }, [room, enterRoom]);
+  const action = useCallback(() => {
+    if (room === null) {
+      setTalk(false);
+      if (city.current) city.current.enter();
+      else enterRoom(near);
+    } else if (spot === "door") leave();
+    else window.open(cases[room].repo, "_blank", "noopener");
+  }, [room, near, spot, cases, leave, enterRoom]);
+
+  const inside = room !== null;
+  const lines = inside ? [project.summary, `Stack: ${project.stack.join(", ")}.`, t.ui.xpRoom] : t.dialogue;
+
   return (
-    <section id="topo" className="relative isolate flex min-h-svh flex-col justify-between overflow-hidden px-6 pt-24 pb-10 sm:px-12">
+    <section id="topo" className="relative isolate flex min-h-svh flex-col justify-between overflow-hidden px-6 pt-24 pb-5 sm:px-12 sm:pb-8">
       {/* cenário de visual novel (o tablet do personagem abre o Handbook) */}
-      <VNScene beat={dialogue.index} talking={dialogue.typing} covered={covered} onOpenHandbook={onOpenHandbook} />
+      <VNScene
+        beat={talk && !inside ? dialogue.index : -1}
+        talking={talk && dialogue.typing}
+        covered={covered}
+        onOpenHandbook={onOpenHandbook}
+        explore={{ city, room, walking: dir !== 0, face, dark, free: !talk || inside, onNear: setNear, onRoom: enterRoom, onSpot: setSpot, onFade: setDark }}
+      />
 
       {/* Título só para leitores de tela e buscadores (a página precisa de um h1) */}
       <h1 className="sr-only">
         {profile.name} — {t.role}
       </h1>
 
+      {inside && <Close3D label={t.ui.xpLeave} onClick={leave} className="xp-close" />}
+
       <div className="mt-auto w-full md:ml-auto md:mr-4 md:w-[min(48rem,56vw)]">
-        <DialogueBox
-          key={lang}
-          speaker={profile.name}
-          lines={t.dialogue}
-          hint={t.dialogueHint}
-          ariaLabel={t.dialogueAria}
-          onChange={setDialogue}
-        />
+        {talk && (
+          <DialogueBox
+            key={`${lang}-${room}`}
+            speaker={profile.name}
+            lines={lines}
+            hint={t.dialogueHint}
+            ariaLabel={t.dialogueAria}
+            onChange={setDialogue}
+          />
+        )}
+        <div className="relative mt-4 flex items-center md:justify-end">
+          <Controls
+            label={!inside ? t.ui.xpEnter : spot === "door" ? t.ui.xpLeave : t.ui.xpCode}
+            title={project.title}
+            disabled={covered || dark}
+            onWalk={walk}
+            onAction={action}
+            onBack={leave}
+          />
+          {!talk && (
+            <button type="button" className="xp-talk" onClick={() => setTalk(true)}>
+              {t.ui.xpTalk}
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );

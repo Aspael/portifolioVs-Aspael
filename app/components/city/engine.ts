@@ -4,6 +4,7 @@ import { facadeShader } from "./facade";
 import { buildRow, buildStreet, CLIP, clipmap, LAMP, LAMP_X, NEON, STREET, type Kind } from "./geometry";
 import { createPost, GRADE } from "./post";
 import { ATMOSPHERE, bakeAtmosphere } from "./sky";
+import { createRoom, createSigns, loadFont, loadIcons, ROOM, type Icons, type Place } from "./world";
 import { facadeTextures, grainNormal, machineTextures, moonTexture, noiseTexture, seeded, woodTextures } from "./textures";
 
 /* ============================================================
@@ -24,7 +25,8 @@ import { facadeTextures, grainNormal, machineTextures, moonTexture, noiseTexture
 const EYE = 1;
 const FOV = 34;
 const PITCH = 0.133; // horizonte a ~72% da altura
-const SPEED = 1.45; // unidades por segundo, no ritmo do passo
+const WALK = 3.1; // unidades por segundo
+const mod = (a: number, n: number) => ((a % n) + n) % n;
 const FAR = 220;
 
 const SKY = /* glsl */ `
@@ -226,9 +228,22 @@ vec2 act(vec2 uv){
   return vec2(p.x / 512., (row + 1. - p.y / 840.) / 4.);
 }`;
 
-export type City = { pointer(x: number, y: number): void; pause(v: boolean): void; dispose(): void };
+export type City = {
+  pointer(x: number, y: number): void;
+  pause(v: boolean): void;
+  /** -1 esquerda, 0 parado, 1 direita */
+  walk(dir: number): void;
+  /** entra no prédio em frente ao personagem */
+  enter(): void;
+  leave(): void;
+  /** textos dos letreiros e da sala (mudam com o idioma) */
+  setPlaces(p: Place[]): void;
+  dispose(): void;
+};
+/** Onde o personagem está dentro da sala */
+export type RoomSpot = "door" | "code" | null;
 
-export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; calm: boolean; /** onde o personagem está na tela */ anchor: () => DOMRect | null; onReady: () => void; onFail: () => void }): City {
+export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; calm: boolean; /** onde o personagem está na tela */ anchor: () => DOMRect | null; places: Place[]; /** já dentro de uma sala (a cena foi recriada) */ room: number | null; onNear: (i: number) => void; onRoom: (i: number | null) => void; onSpot: (s: RoomSpot) => void; onFade: (dark: boolean) => void; onReady: () => void; onFail: () => void }): City {
   const { night } = opts;
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: "high-performance" });
   const gl = renderer.getContext();
@@ -360,6 +375,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
 
   /* ---- fileiras que se repetem ---- */
   const rows: { period: number; copies: T.Group[] }[] = [];
+  const outside: T.Object3D[] = []; // some quando se entra num prédio
   // da frente para o fundo: o que está tapado nem chega a ser calculado
   const addRow = (g: T.Group, period: number, shadow: boolean, far = false) => {
     g.children.forEach((m) => {
@@ -368,12 +384,25 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
       if (far) m.layers.set(1); // o espelho do chão não precisa das torres distantes
       keep((m as T.Mesh).geometry);
     });
-    const copies = [g, g.clone(), g.clone()];
+    const copies = [g, g.clone(), ...(period > 40 && !far ? [] : [g.clone()])]; // trecho longo: duas cópias bastam
     copies.forEach((c) => scene.add(c));
+    outside.push(...copies);
     rows.push({ period, copies });
   };
   addRow(buildStreet(night).build(mats), STREET, true);
-  addRow(buildRow(21, 32, -17.4, 2, night, 2, 5, 3.2, 5).build(mats), 32, !night); // à noite, longe da luz do poste
+  // fileira da frente: um prédio por projeto, cada um com seu letreiro
+  let places = opts.places;
+  let icons: Icons = new Map();
+  const N = places.length;
+  const block = buildRow(21, 0, -17.4, 2, night, 2, 5, 3.2, 5, N);
+  const { spots, period: BLOCK } = block;
+  // o projeto 1 fica no prédio em que o passeio começa
+  const first = spots.findIndex((s) => s.x + s.w / 2 > BLOCK - 3);
+  const project = (i: number) => mod(i - first, N);
+  const signs = keep(createSigns(spots, project, night));
+  const front = block.build(mats);
+  front.add(signs.mesh, ...signs.frame.build(mats).children);
+  addRow(front, BLOCK, !night); // à noite, longe da luz do poste
   addRow(buildRow(7, 36, -31, 1, night, 5, 10, 3, 5.4).build(farMats), 36, false, true);
   addRow(buildRow(58, 52, -54, 0, night, 9, 19, 3.6, 6.4).build(farMats), 52, false, true);
 
@@ -382,6 +411,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   sky.position.y = -2;
   sky.renderOrder = 20; // por último: só pinta o que sobrou descoberto
   scene.add(sky);
+  outside.push(sky);
 
   /* ---- lua / sol ---- */
   const orbGeo = keep(new T.SphereGeometry(1, 48, 32));
@@ -394,6 +424,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   }
   orb.renderOrder = 19;
   scene.add(orb);
+  outside.push(orb);
 
   /* ---- chão com reflexo ---- */
   const ground = keep(new Reflector(keep(clipmap()), { shader: GROUND, textureWidth: 512, textureHeight: 288, multisample: 0, clipBias: 0.002 }));
@@ -411,6 +442,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   ground.receiveShadow = true;
   ground.renderOrder = 1;
   scene.add(ground);
+  outside.push(ground);
   let frame = 0;
   let paused = false;
   const mirror = ground.onBeforeRender;
@@ -446,6 +478,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
       c.layers.set(1);
       cones.push(c);
       scene.add(c);
+      outside.push(c);
     }
   }
   const mistMat = (k: number, c: T.Color) =>
@@ -470,8 +503,14 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     m.position.set(0, h / 2, z);
     m.layers.set(1);
     scene.add(m);
+    outside.push(m);
     return m.material as T.ShaderMaterial;
   });
+
+  /* ---- seta sobre a porta do prédio em frente ---- */
+  const arrow = new T.Mesh(keep(new T.ConeGeometry(0.2, 0.36, 4).rotateX(Math.PI)), keep(new T.MeshBasicMaterial({ color: new T.Color(NEON.acid).multiplyScalar(night ? 3 : 1.4) })));
+  scene.add(arrow);
+  outside.push(arrow);
 
   /* ---- partículas 3D: cubos, raios e fichas de metal pintado ---- */
   const bolt = new T.Shape([[0.3, 2], [-1.1, -0.3], [-0.1, -0.3], [-0.5, -2], [1.1, 0.5], [0.15, 0.5], [0.9, 2]].map((p) => new T.Vector2(p[0], p[1])));
@@ -616,15 +655,130 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     onPlane(x0 * 2 - 1, y0 * 2 - 1, lo);
     onPlane(x1 * 2 - 1, y1 * 2 - 1, hi);
     hero.position.set((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, -heroZ);
-    hero.scale.set(hi.x - lo.x, hi.y - lo.y, 1);
+    hero.scale.set((hi.x - lo.x) * face, hi.y - lo.y, 1);
+    const size = Math.abs(hero.scale.x);
+    if (mode === "enter") {
+      // atravessa a rua até a porta, pulando a grade
+      const e = Math.min(1, trip);
+      const k = e * e * (3 - 2 * e);
+      const s = spots[at];
+      const feet = hero.position.y - hero.scale.y / 2;
+      const small = 1 + (1.25 / hero.scale.y - 1) * k;
+      const z = T.MathUtils.lerp(-heroZ, s.zf + 0.45, k);
+      const hop = Math.max(0, 1 - Math.abs(z + 9) / 1.4) * 0.55;
+      hero.scale.multiplyScalar(small).setZ(1);
+      hero.position.set(T.MathUtils.lerp(hero.position.x, s.door + shift(s.door), k), T.MathUtils.lerp(feet, 0.02, k) + hop + hero.scale.y / 2, z);
+    }
     star.position.copy(hero.position);
     star.scale.copy(hero.scale);
-    gu.hero.value.set(hero.position.x, -heroZ, hero.scale.x);
-    const k = Math.floor(time / (opts.calm ? 0.36 : 0.18)) % FRAMES;
+    gu.hero.value.set(hero.position.x, hero.position.z, mode === "enter" ? Math.abs(hero.scale.x) : size);
+    // parado, fica no quadro 0 (os dois pés no chão)
+    const k = mode === "enter" || Math.abs(speed) > 0.25 ? Math.floor(step) % FRAMES : 0;
     sheets.forEach((m) => m.offset.set(0, 1 - (k + 1) / FRAMES));
     perform(k);
-    post.uniforms.hero.value.set(x0, y0, x1, y1);
-    post.uniforms.heroZ.value = heroZ;
+    if (mode === "enter") {
+      const w = Math.abs(hero.scale.x) / 2;
+      lo.set(hero.position.x - w, hero.position.y - hero.scale.y / 2, hero.position.z).project(camera);
+      hi.set(hero.position.x + w, hero.position.y + hero.scale.y / 2, hero.position.z).project(camera);
+      post.uniforms.hero.value.set(lo.x / 2 + 0.5, lo.y / 2 + 0.5, hi.x / 2 + 0.5, hi.y / 2 + 0.5);
+    } else post.uniforms.hero.value.set(x0, y0, x1, y1);
+    post.uniforms.heroZ.value = -hero.position.z;
+  };
+
+  /* ---- passeio: rua, travessia e sala ---- */
+  let mode: "street" | "enter" | "room" | "leave" = "street";
+  let dir = 0;
+  let face = 1;
+  let speed = 0;
+  let step = 0;
+  let trip = 0; // andamento da travessia
+  let lag = 0; // tempo real do quadro: a porta não demora mais num aparelho lento
+  let dark = false;
+  let at = -1; // prédio em frente
+  let inside = ROOM.door; // onde o personagem está na sala
+  let spot: RoomSpot = null;
+  let room: ReturnType<typeof createRoom> | null = null;
+  let inRoom: number | null = null;
+  const lampAim = new T.Vector3();
+  /** Quanto somar a x (no trecho) para chegar à cópia mais perto do personagem */
+  const shift = (x: number) => {
+    const hx = (reach.x * 17.5) / heroZ;
+    return mod(x - scroll - hx + BLOCK / 2, BLOCK) - BLOCK / 2 + hx - x;
+  };
+  const reach = new T.Vector3(); // posição do personagem na calçada
+  const fade = (v: boolean) => {
+    if (v !== dark) opts.onFade((dark = v));
+  };
+  const openRoom = (i: number) => {
+    room?.group.removeFromParent();
+    room?.dispose();
+    inRoom = i;
+    room = createRoom(i, mats, night, W < H);
+    room.build(places[i]);
+    room.draw(places[i], icons);
+    scene.add(room.group);
+    outside.forEach((o) => (o.visible = false));
+    inside = W < H ? 2.7 : ROOM.door; // em pé, já começa de frente para o telão
+    face = 1;
+    spot = null;
+    mode = "room";
+  };
+  const closeRoom = () => {
+    room?.group.removeFromParent();
+    room?.dispose();
+    room = null;
+    outside.forEach((o) => (o.visible = true));
+    mode = "street";
+  };
+  const travel = (dt: number) => {
+    const free = mode === "street" || mode === "room";
+    speed += ((free ? dir * WALK : 0) - speed) * Math.min(1, dt * 10);
+    if (Math.abs(speed) < 0.02) speed = 0;
+    if (dir && free) face = dir;
+    step += dt * (mode === "enter" ? 9 : Math.abs(speed) * 2.9);
+    if (mode === "enter") {
+      trip += lag / 1.1;
+      if (trip > 0.82) fade(true);
+      if (trip > 1.15) {
+        openRoom(project(at));
+        opts.onRoom(project(at));
+        fade(false);
+      }
+    } else if (mode === "leave") {
+      trip += lag / 0.35;
+      if (trip > 1) {
+        closeRoom();
+        opts.onRoom(null);
+        fade(false);
+      }
+    }
+    if (room) {
+      const end = ROOM.code + 0.4;
+      const next = inside + speed * dt;
+      inside = Math.min(end, Math.max(0.9, next));
+      if (inside !== next) speed = 0;
+      const now: RoomSpot = inside < 3 ? "door" : inside > ROOM.code - 1.6 ? "code" : null;
+      if (now !== spot) opts.onSpot((spot = now));
+    } else scroll += speed * dt;
+  };
+  /** Depois de posicionar o personagem: prédio em frente, seta e sala */
+  const settle = () => {
+    if (room) {
+      room.group.position.x = (hero.position.x * ROOM.depth) / heroZ - inside;
+      return;
+    }
+    if (mode === "enter") return;
+    reach.copy(hero.position);
+    // vale o prédio logo à frente dele, no lado para onde olha (o de trás fica tapado)
+    const hx = ((reach.x + hero.scale.x * 0.55) * 17.5) / heroZ;
+    let best = 0;
+    spots.forEach((s, i) => {
+      if (Math.abs(s.x + shift(s.x) - hx) < Math.abs(spots[best].x + shift(spots[best].x) - hx)) best = i;
+    });
+    if (best !== at) opts.onNear(project((at = best)));
+    const s = spots[at];
+    arrow.position.set(s.door + shift(s.door), 1.12 + Math.sin(time * 5) * 0.07, s.zf + 1);
+    arrow.rotation.y = time * 2;
   };
 
   camera.layers.enable(1);
@@ -692,21 +846,26 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
 
   const draw = (dt: number) => {
     time += dt;
-    scroll += dt * SPEED * (opts.calm ? 0.35 : 1);
+    travel(dt);
     cx += (px - cx) * Math.min(1, dt * 3);
     cy += (py - cy) * Math.min(1, dt * 3);
     camera.position.set(cx * 0.55, EYE - cy * 0.16 + Math.sin(time * 0.5) * 0.015, 0);
     camera.rotation.set(PITCH, -cx * 0.018, 0);
 
     rows.forEach(({ period, copies }) => {
-      const s = -(scroll % period);
-      copies.forEach((c, i) => (c.position.x = s + (i - 1) * period));
+      // com duas cópias, a primeira começa logo à esquerda da tela
+      const s = copies.length === 2 ? -20 - mod(scroll - 20, period) : -mod(scroll, period) - period;
+      copies.forEach((c, i) => (c.position.x = s + i * period));
     });
-    const sx = -(scroll % STREET) + LAMP_X + LAMP.dx;
+    const sx = -mod(scroll, STREET) + LAMP_X + LAMP.dx;
     cones.forEach((c, i) => (c.position.x = sx + (i - 1) * STREET));
     const lampX = sx < -STREET / 2 ? sx + STREET : sx;
     gu.lampX.value = lampX;
-    if (lamp) {
+    if (lamp && room) {
+      // dentro da sala, a mesma luz vira um refletor que segue o personagem
+      lamp.position.copy(lampAim.set(hero.position.x + 1.2, 5.2, -6.2));
+      lamp.target.position.set(hero.position.x + 1.6, 0.6, -9.4);
+    } else if (lamp) {
       lamp.position.set(lampX, LAMP.y - 0.1, LAMP.z + 0.5);
       lamp.target.position.set(lampX, 0, LAMP.z + 1.3);
     }
@@ -734,11 +893,12 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
 
     camera.updateMatrixWorld();
     placeHero();
+    settle();
     // obturador aberto por ~1/16 s: rastro curto, de cinema
     const shutter = dt > 0 ? 0.06 : 0;
     const camV = dt > 0 ? ((camera.position.x - camX) / dt) * 0.5 : 0;
     camX = camera.position.x;
-    post.uniforms.move.value.set(SPEED * (opts.calm ? 0.35 : 1) * shutter, camV * shutter);
+    post.uniforms.move.value.set((room ? 0 : speed) * shutter, camV * shutter);
     post.uniforms.th.value = Math.tan((FOV * Math.PI) / 360);
     v.copy(orb.position).project(camera);
     post.uniforms.sun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5);
@@ -765,6 +925,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     if (dead || paused) return;
     const ms = last ? now - last : 16;
     last = now;
+    lag = Math.min(ms, 250) / 1000;
     draw(Math.min(ms, 60) / 1000);
     if (frame === 1) opts.onReady();
     // qualidade automática (ignora a partida e trancos isolados)
@@ -788,6 +949,13 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     if (!dead) opts.onFail();
   };
   canvas.addEventListener("webglcontextlost", lost);
+  signs.draw(places, icons);
+  Promise.all([loadIcons(), loadFont()]).then(([list]) => {
+    if (dead) return;
+    icons = list;
+    signs.draw(places, icons);
+    if (room && inRoom !== null) room.draw(places[inRoom], icons);
+  });
   // compila os shaders em segundo plano: a página continua respondendo
   let ready = false;
   const compiled = heroReady.then(() => {
@@ -807,6 +975,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   compiled.then(() => {
     if (dead) return;
     ready = true;
+    if (opts.room !== null) openRoom(opts.room); // a cena foi refeita com alguém lá dentro
     if (!raf) raf = requestAnimationFrame(tick);
   }, () => !dead && opts.onFail());
 
@@ -814,6 +983,25 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     pointer(x, y) {
       px = x;
       py = y;
+    },
+    walk(d) {
+      dir = d;
+    },
+    enter() {
+      if (mode !== "street" || !ready || at < 0) return;
+      trip = 0;
+      mode = "enter";
+    },
+    leave() {
+      if (mode !== "room") return;
+      trip = 0;
+      mode = "leave";
+      fade(true);
+    },
+    setPlaces(p) {
+      places = p;
+      signs.draw(places, icons);
+      if (room && inRoom !== null) room.draw(places[inRoom], icons);
     },
     pause(p) {
       paused = p;
@@ -825,6 +1013,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
       cancelAnimationFrame(raf);
       ro.disconnect();
       canvas.removeEventListener("webglcontextlost", lost);
+      room?.dispose();
       trash.forEach((x) => x.dispose());
       renderer.dispose();
     },

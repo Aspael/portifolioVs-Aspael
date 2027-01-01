@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { caseCategories, getCases, profile, type CaseCategory } from "../data";
 import { useLang } from "./LanguageProvider";
-import { Art3D, type Art } from "./Art3D";
+import { Art3D, Close3D, type Art } from "./Art3D";
 import { ExternalIcon } from "./ProfileIcons";
 import { GithubIcon, LinkedinIcon, MailIcon } from "./SocialIcons";
 import { SkillBullets } from "./SkillBullets";
@@ -497,9 +497,7 @@ export function HandbookModal({ tab, onClose }: { tab: Tab; onClose: () => void 
     >
       <div className="flex min-h-full items-center justify-center p-3 sm:p-8">
         <div className="hb-modal-body relative w-full max-w-6xl" onClick={(e) => e.stopPropagation()}>
-          <button type="button" onClick={onClose} className="vn-menu-btn absolute -top-2 right-2 z-10 sm:-top-4 sm:right-4" autoFocus>
-            {t.ui.vnClose} ✕
-          </button>
+          <Close3D label={t.ui.vnClose} onClick={onClose} className="absolute -top-2 right-1 z-10 sm:-top-6 sm:-right-3" autoFocus />
           {/* "reveal" ligado: o aparelho liga como uma TV toda vez que abre */}
           <div className="reveal pt-8" data-shown="true">
             <Handbook initialTab={tab} />

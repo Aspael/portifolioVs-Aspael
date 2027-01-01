@@ -1,11 +1,11 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLang } from "./LanguageProvider";
-import type { Lang } from "../data";
+import { getCases, type Lang } from "../data";
 import type { Tab } from "./Handbook";
 import { Art3D, type Art } from "./Art3D";
-import { City3D } from "./City3D";
+import { City3D, type Explore } from "./City3D";
 
 /* ============================================================
    Cena de visual novel da seção inicial.
@@ -20,9 +20,9 @@ import { City3D } from "./City3D";
    WebGL. Em telas largas a reserva é uma foto da própria cena 3D (.vn-still):
    no PC os shaders demoram a compilar e a cidade antiga ficava à mostra.
 
-   O personagem caminha sem sair do lugar; quem anda é o cenário: cidades
-   e rua deslizam para a esquerda, cada uma numa velocidade (as de trás mais
-   devagar), e a calçada acompanha o passo do sprite.
+   O personagem anda com o teclado ou os botões (Controls) e entra nos
+   prédios, um por projeto. Ele fica no mesmo lugar da tela; quem anda é o
+   cenário, cada camada numa velocidade (as de trás mais devagar).
 
    Dia ou noite segue o horário de Manaus: noite das 18h às 6h.
    (Para testar: adicione ?vn=dia ou ?vn=noite no endereço.)
@@ -232,13 +232,17 @@ function useManausClock(lang: Lang) {
 const emotes: Record<number, Art> = { 0: "emote-0", 3: "emote-1", 4: "emote-2" };
 const holoIcons: Art[] = ["chip", "robot", "db"];
 
-export function VNScene({ beat, talking, covered, onOpenHandbook }: { beat: number; talking: boolean; /** tablet aberto por cima da cena */ covered: boolean; onOpenHandbook: (tab?: Tab) => void }) {
+export function VNScene({ beat, talking, covered, onOpenHandbook, explore }: { beat: number; talking: boolean; /** tablet aberto por cima da cena */ covered: boolean; onOpenHandbook: (tab?: Tab) => void; explore: Explore }) {
   const { t, lang } = useLang();
   const root = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
   const { time, night } = useManausClock(lang);
   // Cenário 3D no ar? (false = mostra as camadas em PNG)
   const [gl, setGl] = useState(false);
+  const places = useMemo(
+    () => getCases(lang).map((c) => ({ title: c.title, summary: c.summary, tone: c.category, category: t.ui.caseCategory[c.category], status: t.ui.status[c.status], stack: c.stack })),
+    [lang, t],
+  );
   // Até o relógio rodar no navegador, fica a noite (a intro cobre essa troca)
   const period = night === false ? "day" : "night";
 
@@ -283,9 +287,9 @@ export function VNScene({ beat, talking, covered, onOpenHandbook }: { beat: numb
   ];
 
   return (
-    <div ref={root} className="vn absolute inset-0 -z-10 overflow-hidden" data-beat={beat} data-paused={paused || covered} data-time={period} data-gl={gl}>
+    <div ref={root} className="vn absolute inset-0 -z-10 overflow-hidden" data-beat={beat} data-paused={paused || covered} data-time={period} data-gl={gl} data-walk={explore.walking} data-dir={explore.face} data-free={explore.free} data-room={explore.room !== null}>
       <div className="vn-still" aria-hidden />
-      {night !== null && <City3D night={night} paused={paused || covered} onStatus={setGl} />}
+      {night !== null && <City3D night={night} paused={paused || covered} places={places} explore={explore} onStatus={setGl} />}
       <div className="vn-cam absolute inset-0">
         {!gl && (
           <>
@@ -411,6 +415,8 @@ export function VNScene({ beat, talking, covered, onOpenHandbook }: { beat: numb
 
         {/* vinheta e faixas de cinema */}
         <div className="vn-vignette" />
+        {/* escurece ao passar por uma porta */}
+        <div className="vn-fade" data-on={explore.dark} />
       </div>
 
       {/* palco das falas: cada fala acende um elemento */}

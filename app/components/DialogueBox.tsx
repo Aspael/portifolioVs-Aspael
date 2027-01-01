@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { CutText } from "./CutText";
 
 // Velocidade de digitação (caracteres por segundo). ~75 cps fica ágil,
 // mas ainda dá para ver o efeito de "máquina de escrever".
@@ -86,7 +87,7 @@ export function DialogueBox({
       <button type="button" onClick={advance} className="dlg group relative block w-full cursor-pointer text-left" aria-label={ariaLabel}>
         {/* plaquinha com o nome */}
         <span className="slant-tag absolute -top-7 left-4 z-10 -rotate-3 bg-pop px-5 py-1 pr-8 font-display text-2xl tracking-wide text-ink">
-          {speaker}
+          <CutText text={speaker} />
         </span>
         <span className="slant-box block border-4 border-paper relative bg-ink px-6 pt-7 pb-6 transition-transform group-hover:-translate-y-1 group-active:translate-y-0.5">
           <span className="block min-h-[3.5em] text-base leading-relaxed sm:text-lg" aria-live="polite">

@@ -14,6 +14,10 @@ type Vec = [number, number, number];
 export const NEON = { pop: 0xff2f8e, acid: 0xffd21a, glitch: 0x19e6ff, blood: 0xe3002b, warm: 0xffc070 };
 
 export class Bag {
+  /** prédios da fileira: centro, largura, frente e porta */
+  spots: { x: number; w: number; zf: number; door: number }[] = [];
+  /** comprimento do trecho que se repete */
+  period = 0;
   private parts: Record<Kind, T.BufferGeometry[]> = { facade: [], paint: [], metal: [], neon: [], wood: [], machine: [] };
   private inst = new Map<string, { kind: Kind; geo: T.BufferGeometry; list: { m: T.Matrix4; c: T.Color }[] }>();
 
@@ -145,21 +149,22 @@ const wallsDay = [0xe9b9a0, 0xe58fa8, 0x9aa8dc, 0xf0dcc0, 0xb9a5da, 0xd98d78];
 const neonSet = [NEON.pop, NEON.glitch, NEON.acid];
 
 /** Fileira de prédios. `detail`: 2 = frente da rua (lojas, sacadas, escadas), 1 = fundo, 0 = horizonte */
-export function buildRow(seed: number, period: number, zFront: number, detail: 0 | 1 | 2, night: boolean, hMin: number, hMax: number, wMin: number, wMax: number) {
+export function buildRow(seed: number, period: number, zFront: number, detail: 0 | 1 | 2, night: boolean, hMin: number, hMax: number, wMin: number, wMax: number, /** número exato de prédios (o trecho fica do tamanho que der) */ slots = 0) {
   const bag = new Bag();
   const r = seeded(seed);
   let x = 0;
   let shops = 0;
   let last = -1;
-  while (x < period - 0.01) {
+  while (slots ? bag.spots.length < slots : x < period - 0.01) {
     let w = Math.round((wMin + r() * (wMax - wMin)) / BAY) * BAY;
-    if (period - x - w < wMin) w = period - x;
+    if (!slots && period - x - w < wMin) w = period - x;
     const gap = detail === 2 ? 0.16 : 0.3;
     const bw = w - gap;
     const cx = x + w / 2;
     const d = 3 + r() * 1.6;
     const zf = zFront - r() * (detail === 2 ? 0.5 : 2.5);
     const h = Math.round(hMin + r() * (hMax - hMin));
+    bag.spots.push({ x: cx, w: bw, zf, door: cx + bw * 0.31 });
     const pal = night ? wallsNight : wallsDay;
     let ci = (r() * pal.length) | 0;
     if (ci === last) ci = (ci + 1) % pal.length;
@@ -243,6 +248,7 @@ export function buildRow(seed: number, period: number, zFront: number, detail: 0
     }
     x += w;
   }
+  bag.period = x;
   return bag;
 }
 
