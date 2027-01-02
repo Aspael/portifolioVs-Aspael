@@ -78,15 +78,15 @@ export function SkillBullets() {
 
   return (
     <div className="@container p-4 sm:p-6" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
-    <div className="grid items-start gap-8 @2xl:grid-cols-[minmax(0,260px)_1fr]">
+    <div className="grid grid-cols-1 items-start gap-8 *:min-w-0 @2xl:grid-cols-[minmax(0,260px)_1fr]">
       {/* Tambor + painel */}
-      <div className="anim-slam grid gap-8">
-        <div className="relative mx-auto aspect-square w-48 @md:w-60 @2xl:w-full">
+      <div className="anim-slam grid grid-cols-1 gap-8 *:min-w-0">
+        <div className="relative mx-auto aspect-square w-48 max-w-full @md:w-60 @2xl:w-full">
           <Cylinder turn={sel.turn} icon={current.icon} label={current.name} />
         </div>
 
         <div className="relative">
-          <span className="slant-tag absolute -top-6 left-4 z-10 -rotate-3 bg-pop px-4 py-0.5 pr-8 font-display text-xl tracking-wide text-ink">
+          <span className="slant-tag whitespace-nowrap absolute -top-6 left-4 z-10 -rotate-3 bg-pop px-4 py-0.5 pr-6 font-display text-sm tracking-wide min-[380px]:text-lg text-ink">
             {t.ui.skillLabel} {String(index + 1).padStart(2, "0")}/{String(items.length).padStart(2, "0")}
           </span>
           <div className="slant-box border-4 border-paper bg-ink/90 px-6 pt-7 pb-5 shadow-[8px_8px_0_var(--color-pop)]">
@@ -108,7 +108,7 @@ export function SkillBullets() {
               role="tab"
               aria-selected={gi === group}
               onClick={() => pickGroup(gi)}
-              className={`slant-tag px-4 py-1 pr-8 font-display text-xl tracking-wider transition-all duration-150 sm:text-2xl ${
+              className={`slant-tag max-w-full px-4 py-1 pr-6 text-left font-display text-base tracking-wide min-[380px]:text-lg transition-all duration-150 sm:text-2xl ${
                 gi === group ? "-rotate-2 scale-105 bg-pop text-ink shadow-[4px_4px_0_var(--color-paper)]" : "bg-paper/10 text-paper hover:bg-paper/25"
               }`}
             >
@@ -117,7 +117,7 @@ export function SkillBullets() {
           ))}
         </div>
 
-        <ul key={group} className="grid gap-3" role="tabpanel">
+        <ul key={group} className="grid grid-cols-1 gap-3 *:min-w-0" role="tabpanel">
           {items.map((it, i) => {
             const on = i === index;
             return (
@@ -134,7 +134,7 @@ export function SkillBullets() {
                     select(i);
                   }}
                   aria-pressed={on}
-                  className={`truth-bullet flex w-full max-w-md items-center gap-3 py-2.5 pr-24 pl-8 text-left font-display text-lg tracking-wide transition-all duration-200 sm:text-2xl ${
+                  className={`truth-bullet flex w-full max-w-md items-center gap-3 py-2.5 pr-20 pl-8 sm:pr-24 text-left font-display text-lg tracking-wide transition-all duration-200 sm:text-2xl ${
                     on ? "is-on translate-x-2 sm:translate-x-6 text-ink" : "text-paper hover:translate-x-2"
                   }`}
                 >
@@ -170,7 +170,7 @@ function Competencias() {
         {/* cabeçalho em faixa */}
         <header className="relative flex items-end justify-between overflow-hidden bg-pop px-5 pt-3 pb-2 text-ink">
           <div className="stripes absolute inset-0 text-ink/10" aria-hidden />
-          <h3 className="relative -skew-x-12 font-display text-3xl leading-none tracking-wide uppercase">{t.ui.levels}</h3>
+          <h3 className="relative -skew-x-12 font-display text-xl leading-none tracking-wide uppercase sm:text-3xl">{t.ui.levels}</h3>
           <span className="relative font-text text-[10px] font-bold tracking-[0.3em]">FILE.{String(t.stats.length).padStart(2, "0")}</span>
         </header>
         <div className="h-2 bg-[repeating-linear-gradient(-45deg,var(--color-ink)_0_8px,var(--color-acid)_8px_16px)]" aria-hidden />
@@ -195,7 +195,7 @@ function Competencias() {
               <div className="min-w-0">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="truncate font-text text-xs font-bold tracking-wider text-paper">{s.label}</span>
-                  <span className="shrink-0 -skew-x-12 font-display text-sm tracking-widest text-acid">{s.rank}</span>
+                  <span className="shrink-0 -skew-x-12 font-display text-sm tracking-wide text-acid">{s.rank}</span>
                 </div>
                 {/* régua: cada nível é uma "bala" */}
                 <span className="mt-1.5 flex gap-1" role="img" aria-label={`${s.value} ${t.ui.outOf}`}>

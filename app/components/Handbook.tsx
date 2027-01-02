@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { caseCategories, getCases, profile, type CaseCategory } from "../data";
+import { playTap } from "./sounds";
 import { useLang } from "./LanguageProvider";
 import { Art3D, Close3D, type Art } from "./Art3D";
 import { ExternalIcon } from "./ProfileIcons";
@@ -234,7 +235,7 @@ function CasesPanel() {
                 {t.ui.caseCategory[current.category]}
                 {current.featured && <span className="ml-2 text-acid">★ {t.ui.featured}</span>}
               </p>
-              <p className="font-display text-3xl leading-none tracking-wide uppercase sm:text-4xl">{current.title}</p>
+              <p className="font-display text-lg leading-none min-[380px]:text-2xl tracking-wide uppercase sm:text-4xl">{current.title}</p>
             </div>
           </div>
           <p className="mt-3 font-vt text-lg leading-tight text-paper/80">{current.summary}</p>
@@ -313,7 +314,7 @@ export function ContactPanel() {
   ];
 
   return (
-    <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[auto_1fr] lg:items-center">
+    <div className="grid grid-cols-1 gap-6 p-4 *:min-w-0 sm:p-6 lg:grid-cols-[auto_1fr] lg:items-center">
       {/* sinal de transmissão */}
       <div className="hb-item relative mx-auto grid size-48 place-items-center" style={idx(0)} aria-hidden>
         <span className="hb-ping absolute inset-0 rounded-full border-2 border-pop" />
@@ -339,7 +340,7 @@ export function ContactPanel() {
             </li>
           ))}
         </ul>
-        <div className="mt-5 grid gap-2 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-2 *:min-w-0 sm:grid-cols-2">
           {links.map(({ label, sub, href, Icon }, i) => (
             <a
               key={label}
@@ -393,7 +394,7 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
   };
 
   return (
-    <div className="hb-device relative mx-auto max-w-6xl">
+    <div className="hb-device relative mx-auto max-w-6xl" onClick={(e) => (e.target as Element).closest("button, a") && playTap()}>
       {/* luzes e alto-falante, por cima da moldura 3D */}
       <div className="hb-top" aria-hidden>
         <span className="hb-led size-2.5 rounded-full bg-pop" />
@@ -428,7 +429,7 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
               </span>
             </div>
 
-            <div className="relative grid md:grid-cols-[212px_1fr]">
+            <div className="relative grid grid-cols-1 *:min-w-0 md:grid-cols-[212px_1fr]">
               {/* menu de abas: trocam o conteúdo da tela */}
               <div
                 role="tablist"
