@@ -45,27 +45,27 @@ void main(){
   float c = a * .68 + b * .32;
   vec3 col;
   if(night > .5){
-    col = mix(vec3(.62,.045,.23), vec3(.16,.022,.13), smoothstep(0., .13, h));
-    col = mix(col, vec3(.030,.010,.055), smoothstep(.08, .34, h));
-    col = mix(col, vec3(.006,.004,.016), smoothstep(.3, .75, h));
-    col += atmosphere(d) * vec3(.05,.045,.07); // luar espalhado
+    col = mix(vec3(.46,.012,.016), vec3(.11,.006,.007), smoothstep(0., .13, h));
+    col = mix(col, vec3(.016,.006,.006), smoothstep(.08, .34, h));
+    col = mix(col, vec3(.007,.005,.005), smoothstep(.3, .75, h));
+    col += atmosphere(d) * vec3(.022,.018,.018); // luar espalhado
     float m = smoothstep(.50, .74, c);
     float lit = smoothstep(.0, .12, c - texture2D(noise, cp * .15 + vec2(.03,.034) + time * .0012).r * .68 - b * .32 + .05);
-    col = mix(col, mix(vec3(.07,.02,.09), vec3(.42,.07,.24), lit * (1. - h)), m * .75);
+    col = mix(col, mix(vec3(.087,.022,.023), vec3(.586,.04,.047), lit * (1. - h)), m * .75);
     vec2 g = d.xy / max(.2, -d.z) * 95.;
     vec2 id = floor(g);
     float s = hash(id);
     vec2 o = fract(g) - .5 - (vec2(hash(id + 3.), hash(id + 7.)) - .5) * .7;
     float tw = .6 + .4 * sin(time * (1. + s * 3.) + s * 40.);
-    col += step(.955, s) * smoothstep(.13, .0, length(o)) * tw * smoothstep(.12, .4, h) * (1. - m) * vec3(1.3,1.15,1.4);
+    col += step(.955, s) * smoothstep(.13, .0, length(o)) * tw * smoothstep(.12, .4, h) * (1. - m) * vec3(1.22,1.2,1.2);
   } else {
-    // céu físico, com um toque de rosa da cidade no horizonte
-    col = atmosphere(d) * vec3(1.12,1.28,1.55);
-    col = mix(col, vec3(1.,.66,.72), .42 * (1. - smoothstep(0., .16, h)));
+    // entardecer: a luz do céu físico, tingida de vermelho, sobre um alto escuro
+    col = dot(atmosphere(d), vec3(.3,.5,.2)) * mix(vec3(1.16,.041,.055), vec3(.202,.024,.026), smoothstep(0., .5, h));
+    col = mix(col, vec3(1.13,.037,.051), .55 * (1. - smoothstep(0., .22, h)));
     float m = smoothstep(.46, .56, c);
     float up = texture2D(noise, cp * .15 + vec2(-.03,.036) + time * .0012).r * .68 + b * .32;
     float lit = smoothstep(-.06, .1, c - up);
-    col = mix(col, mix(vec3(.60,.58,.78), vec3(1.25,1.16,1.08), lit), m * .92);
+    col = mix(col, mix(vec3(.123,.019,.02), vec3(.879,.056,.066), lit), m * .8);
   }
   gl_FragColor = vec4(col, 1.);
 }`;
@@ -142,7 +142,7 @@ const GROUND = {
       vec2 f = abs(fract(s) - .5);
       float joint = smoothstep(.488, .475, max(f.x * 1.0, f.y * 1.0));
       float tint = fract(sin(dot(floor(s), vec2(12.98,78.2))) * 437.5);
-      vec3 slab = mix(mix(vec3(.30,.25,.36), vec3(.055,.038,.075), night), mix(vec3(.38,.33,.43), vec3(.085,.055,.11), night), tint) * (.72 + n2.b * .5) * mix(.25, 1., joint);
+      vec3 slab = mix(mix(vec3(.29,.263,.263), vec3(.057,.041,.041), night), mix(vec3(.361,.344,.345), vec3(.088,.059,.06), night), tint) * (.72 + n2.b * .5) * mix(.25, 1., joint);
       // calçada de pedra portuguesa: pedrinhas brancas e pretas em ondas,
       // como no Largo de São Sebastião, em Manaus
       float near = step(p.y, 9.3);
@@ -154,7 +154,7 @@ const GROUND = {
       float gap = mix(smoothstep(.49, .36, max(abs(mf.x), abs(mf.y)) + rnd * .05), .82, soften);
       vec2 mp = (mi + .5) / 7.5;
       float wave = smoothstep(-.12, .12, sin(mp.y * 4.4 + sin(mp.x * 1.55) * 1.7) + (rnd - .5) * .3);
-      vec3 stone = mix(mix(vec3(.10,.09,.13), vec3(.020,.014,.032), night), mix(vec3(.66,.60,.62), vec3(.185,.135,.215), night), wave);
+      vec3 stone = mix(mix(vec3(.101,.093,.094), vec3(.022,.015,.015), night), mix(vec3(.614,.614,.614), vec3(.178,.144,.145), night), wave);
       stone *= (.74 + rnd * .42) * (.8 + n2.b * .4) * mix(.3, 1., gap);
       slab = mix(slab, stone, near);
       joint = mix(joint, gap, near);
@@ -162,14 +162,14 @@ const GROUND = {
       float grit = texture2D(noise, p * 1.9).b;
       float worn = smoothstep(.44, .60, n2.r + (grit - .5) * .5);
       float moss = smoothstep(.56, .70, n1.g * .6 + (1. - joint) * .30 + grit * .22) * (1. - road);
-      slab = mix(slab, mix(vec3(.20,.27,.14), vec3(.030,.040,.030), night) * (.6 + grit * .8), moss * .8);
-      vec3 tar = mix(vec3(.085,.08,.10), vec3(.018,.015,.026), night) * (.6 + n2.b * .9);
-      tar = mix(tar, mix(vec3(.19,.175,.19), vec3(.042,.034,.052), night) * (.35 + grit * 1.3), worn * .8);
+      slab = mix(slab, mix(vec3(.289,.234,.235), vec3(.038,.037,.037), night) * (.6 + grit * .8), moss * .8);
+      vec3 tar = mix(vec3(.084,.082,.082), vec3(.019,.016,.016), night) * (.6 + n2.b * .9);
+      tar = mix(tar, mix(vec3(.179,.179,.179), vec3(.041,.036,.036), night) * (.35 + grit * 1.3), worn * .8);
       // rachaduras no asfalto
       float crack = smoothstep(.022, .004, abs(n2.g - .5)) * smoothstep(.42, .6, n1.g);
       tar *= 1. - crack * .75;
       float dash = road * smoothstep(.09, .07, abs(p.y - 12.5)) * step(fract(p.x / 4.), .55);
-      tar = mix(tar, mix(vec3(.75,.62,.18), vec3(.30,.22,.05), night), dash * (.55 + n2.g * .5));
+      tar = mix(tar, mix(vec3(1.8,.296,.314), vec3(.831,.06,.07), night), dash * (.55 + n2.g * .5));
       vec3 base = mix(slab, tar, road);
       // poças e umidade
       float puddle = smoothstep(.50, .60, n1.r * .75 + n1.g * .25) * mix(.75, 1., road);
@@ -191,16 +191,16 @@ const GROUND = {
       vec3 N = normalize(vec3(gn.x * (1. - puddle * .9), 1.1, -gn.y * (1. - puddle * .9)));
       float sh = getShadowMask();
       // luz dos postes / do sol
-      vec3 light = mix(vec3(.50,.50,.66), vec3(.22,.13,.30), night) + mix(vec3(1.25,1.08,.80), vec3(.16,.12,.22), night) * sh * max(0., dot(N, sunDir)) * 1.25;
+      vec3 light = mix(vec3(.522,.509,.509), vec3(.237,.141,.142), night) + mix(vec3(1.32,1.03,1.04), vec3(.166,.128,.128), night) * sh * max(0., dot(N, sunDir)) * 1.25;
       vec3 toL = vec3(lampX, ${LAMP.y.toFixed(2)}, ${LAMP.z.toFixed(2)}) - vW;
       float lx = mod(toL.x + ${(STREET / 2).toFixed(1)}, ${STREET.toFixed(1)}) - ${(STREET / 2).toFixed(1)};
       float mine = step(abs(toL.x - lx), .01); // só o poste mais próximo projeta sombra
       toL.x = lx;
       vec3 Ld = normalize(toL);
       float pool = 7.5 * exp(-(toL.x * toL.x + toL.z * toL.z) * .26) * mix(1., mix(.16, 1., sh), mine) * night;
-      light += vec3(1.,.66,.36) * pool * max(0., dot(N, Ld)) * 1.1;
+      light += vec3(1.54,.485,.498) * pool * max(0., dot(N, Ld)) * 1.1;
       // vitrines do outro lado da rua derramam cor no asfalto
-      light += night * (.5 + .5 * sin(p.x * .39 + vec3(0.,4.2,2.2))) * vec3(1.,.35,.8) * 1.3 * smoothstep(9., 17., p.y);
+      light += night * (.5 + .5 * sin(p.x * .39 + vec3(0.,4.2,2.2))) * vec3(1.16,.347,.357) * 1.3 * smoothstep(9., 17., p.y);
       vec3 col = base * light;
       // reflexo: ondulado e esticado; mais forte em ângulo rasante (Fresnel)
       vec2 uv = vUv.xy / vUv.w;
@@ -213,7 +213,7 @@ const GROUND = {
       col += rf * fr * mix(wet, 1., puddle * .4) * mix(.55, .95, night) * mix(.35, 1., max(joint, road));
       // brilho direto da lâmpada no piso úmido
       vec3 Hv = normalize(Ld + V);
-      col += vec3(1.,.70,.42) * pool * pow(max(dot(N, Hv), 0.), mix(24., 90., puddle)) * mix(.10, .5, puddle);
+      col += vec3(1.38,.571,.581) * pool * pow(max(dot(N, Hv), 0.), mix(24., 90., puddle)) * mix(.10, .5, puddle);
       // sombra de contato: prende os pés do personagem na calçada
       vec2 hd = (vW.xz - hero.xy) / max(hero.z, .01) * vec2(2.7, 5.);
       vec2 hc = hd * vec2(1.35, 2.6); // núcleo escuro logo abaixo da sola
@@ -302,7 +302,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   const keep = <X extends { dispose(): void }>(x: X) => (trash.push(x), x);
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(FOV, 1, 0.5, FAR);
-  const fogColor = night ? new T.Color(0.2, 0.026, 0.125) : new T.Color(0.86, 0.72, 0.86);
+  const fogColor = night ? new T.Color(0.05, 0.005, 0.006) : new T.Color(0.42, 0.075, 0.06);
   const fogDensity = night ? 0.0135 : 0.0095;
   scene.fog = new T.FogExp2(fogColor.getHex(T.LinearSRGBColorSpace), fogDensity);
   (scene.fog as T.FogExp2).color.copy(fogColor);
@@ -342,7 +342,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   {
     const room = new T.Scene();
     room.add(new T.Mesh(new T.SphereGeometry(60, 24, 16), skyMat));
-    const star = new T.Mesh(new T.SphereGeometry(night ? 2.4 : 1.6, 16, 12), new T.MeshBasicMaterial({ color: night ? new T.Color(5, 4.2, 4.6) : new T.Color(60, 46, 28) }));
+    const star = new T.Mesh(new T.SphereGeometry(night ? 2.4 : 1.6, 16, 12), new T.MeshBasicMaterial({ color: night ? new T.Color(5, 4.2, 4.1) : new T.Color(60, 26, 18) }));
     star.position.set(14, 17, night ? -22 : 16);
     room.add(star);
     const add = (w: number, h: number, x: number, y: number, z: number, c: number, p: number) => {
@@ -354,12 +354,12 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     if (night) {
       add(5, 9, -8, 2, 6, NEON.pop, 5);
       add(3, 8, 8, 3, 5, NEON.glitch, 3.2);
-      add(9, 2, 0, 9, 5, 0xffd9a0, 2.6);
+      add(9, 2, 0, 9, 5, 0xfed5d6, 2.6);
       add(24, 3, 0, 0, -12, NEON.pop, 1.1);
-      add(2, 7, 3, 1, 10, 0xffc070, 4);
+      add(2, 7, 3, 1, 10, 0xfebbbc, 4);
     } else {
-      add(8, 8, 6, 9, 6, 0xfff0cc, 7);
-      add(40, 6, 0, -4, 10, 0xc9a9b4, 0.7);
+      add(8, 8, 6, 9, 6, 0xfdedee, 7);
+      add(40, 6, 0, -4, 10, 0xbdaeae, 0.7);
       add(12, 4, -9, 5, 6, 0xffffff, 1.6);
     }
     const pm = new T.PMREMGenerator(renderer);
@@ -377,11 +377,11 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
 
   /* ---- luzes ---- */
   const sunDir = night ? new T.Vector3(0.55, 0.75, 0.5) : new T.Vector3(0.62, 0.8, 0.75);
-  const key = new T.DirectionalLight(night ? 0xb59cff : 0xffe3b8, night ? 1.25 : 3.4);
+  const key = new T.DirectionalLight(night ? 0xc4a3a4 : 0xfee0e0, night ? 1.25 : 3.4);
   key.position.copy(sunDir).multiplyScalar(40).add(new T.Vector3(0, 0, -16));
   key.target.position.set(0, 2, -16);
-  scene.add(key, key.target, new T.HemisphereLight(night ? 0x5a3a9a : 0xbfdcff, night ? 0xd0246c : 0xd9a6a0, night ? 0.9 : 1.1));
-  const rim = new T.DirectionalLight(night ? NEON.pop : 0xffb0c8, night ? 1.5 : 0.35);
+  scene.add(key, key.target, new T.HemisphereLight(night ? 0x604848 : 0xe1d7d7, night ? 0xd91d28 : 0xd7a6a7, night ? 0.9 : 1.1));
+  const rim = new T.DirectionalLight(night ? NEON.pop : 0xfdb3b4, night ? 1.5 : 0.35);
   rim.position.set(-30, 6, 4);
   scene.add(rim);
   // sombras suaves (amostras em disco) do sol ou do poste
@@ -393,7 +393,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   key.shadow.normalBias = 0.05;
   key.shadow.bias = -0.0008;
   key.shadow.radius = 3.5;
-  const lamp = night ? new T.SpotLight(0xffc48a, 95, 13, 0.78, 0.85, 1.5) : null;
+  const lamp = night ? new T.SpotLight(0xfec0c1, 95, 13, 0.78, 0.85, 1.5) : null;
   if (lamp) {
     lamp.castShadow = true;
     lamp.shadow.mapSize.set(1024, 1024);
@@ -458,9 +458,9 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   let orb: T.Mesh;
   if (night) {
     const tex = keep(moonTexture());
-    orb = new T.Mesh(orbGeo, keep(new T.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: 9, roughness: 1, emissiveMap: tex, emissive: 0xffe6d0, emissiveIntensity: 0.62, fog: false, envMapIntensity: 0 })));
+    orb = new T.Mesh(orbGeo, keep(new T.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: 9, roughness: 1, emissiveMap: tex, emissive: 0xfee4e5, emissiveIntensity: 0.62, fog: false, envMapIntensity: 0 })));
   } else {
-    orb = new T.Mesh(orbGeo, keep(new T.MeshBasicMaterial({ color: new T.Color(9, 6.4, 2.6), fog: false })));
+    orb = new T.Mesh(orbGeo, keep(new T.MeshBasicMaterial({ color: new T.Color(9, 1.9, 1.1), fog: false })));
   }
   orb.renderOrder = 19;
   scene.add(orb);
@@ -511,7 +511,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
           float g = dot(normalize(vV), vec3(0., 1., 0.)); // espalhamento (Henyey-Greenstein) da luz que desce
           float phase = .75 / pow(1.36 + 1.2 * g, 1.5) + .45;
           float dust = .55 + .9 * texture2D(noise, vec2(vP.x * .22 + time * .012, vP.y * .16 - time * .02)).r;
-          gl_FragColor = vec4(vec3(1.,.70,.40) * edge * dust * phase * (pow(h, 2.4) * .62 + h * .09), 1.);
+          gl_FragColor = vec4(vec3(1.45,.551,.562) * edge * dust * phase * (pow(h, 2.4) * .62 + h * .09), 1.);
         }`,
     }));
     for (let i = 0; i < 3; i++) {
@@ -540,7 +540,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     [-30, 12, night ? 0.75 : 0.5],
     [-52, 24, night ? 0.8 : 0.65],
   ].map(([z, h, k], i) => {
-    const c = night ? [new T.Color(0.3, 0.05, 0.2), new T.Color(0.36, 0.045, 0.2), new T.Color(0.4, 0.05, 0.2)][i] : new T.Color(1, 0.88, 0.9);
+    const c = night ? [new T.Color(0.08, 0.006, 0.007), new T.Color(0.11, 0.008, 0.009), new T.Color(0.15, 0.01, 0.011)][i] : new T.Color(0.55, 0.11, 0.085);
     const m = new T.Mesh(keep(new T.PlaneGeometry(150, h)), mistMat(k, c));
     m.position.set(0, h / 2, z);
     m.layers.set(1);
@@ -570,7 +570,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   // só recebe luz neutra: nada das luzes coloridas da rua
   key.layers.enable(2);
   if (lamp) lamp.layers.enable(2);
-  const soft = new T.HemisphereLight(0xf2ecff, 0x6b5a60, night ? 0.9 : 1);
+  const soft = new T.HemisphereLight(0xefefef, 0x645d5d, night ? 0.9 : 1);
   soft.layers.set(2);
   scene.add(soft);
   // sombra de contato dentro das salas (na rua, quem a desenha é o chão)
@@ -611,10 +611,10 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
           vec2 luv = vec2(vMapUv.x, fract(vMapUv.y * ${FRAMES.toFixed(1)}));
           // a tela do tablet ilumina o rosto e as mãos (branco suave, e pisca de leve a cada tecla)
           vec2 gq = (luv - vec2(.70, .56)) * vec2(1., 1.64);
-          totalEmissiveRadiance += diffuseColor.rgb * vec3(.80,.86,1.) * exp(-dot(gq, gq) * 14.) * mix(.12, .42, uNight) * (1. + uTap.z * .35);
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(.864,.856,.856) * exp(-dot(gq, gq) * 14.) * mix(.12, .42, uNight) * (1. + uTap.z * .35);
           // luz suave de cinema (rebatedor): revela os cachos e as dobras da roupa
           float wrap = .5 + .5 * dot(normal, normalize(vec3(.42, .62, .66)));
-          totalEmissiveRadiance += (diffuseColor.rgb + .006) * wrap * wrap * texture2D(aoMap, WUV).r * mix(vec3(.30,.28,.25), vec3(.60,.56,.56), uNight);
+          totalEmissiveRadiance += (diffuseColor.rgb + .006) * wrap * wrap * texture2D(aoMap, WUV).r * mix(vec3(.286,.281,.281), vec3(.569,.569,.569), uNight);
         `);
     };
     mat.onBeforeCompile = relight;

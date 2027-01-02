@@ -103,7 +103,7 @@ export function facadeTextures(night: boolean, size = 512) {
   const [cR, orm] = canvas(size, size); // G = rugosidade, B = metal
   const s = size / BAYS;
 
-  col.fillStyle = "#cfcad2";
+  col.fillStyle = "#cccccc";
   col.fillRect(0, 0, size, size);
   emi.fillStyle = "#000";
   emi.fillRect(0, 0, size, size);
@@ -125,7 +125,7 @@ export function facadeTextures(night: boolean, size = 512) {
       hei.fillRect(px + 0.5, y * bh + 0.5, bw - 1, bh - 1);
     }
 
-  const lights = ["#ffd27a", "#ffc24d", "#ff5aa5", "#ffe9c4", "#6fe9ff", "#ffb347"];
+  const lights = ["#ffcccd", "#fdbcbd", "#ff6468", "#fee6e6", "#edd2d3", "#fcaeaf"];
   for (let j = 0; j < BAYS; j++)
     for (let i = 0; i < BAYS; i++) {
       const x = i * s + s * 0.2;
@@ -134,14 +134,14 @@ export function facadeTextures(night: boolean, size = 512) {
       const h = s * 0.62;
       const f = Math.max(1.5, s * 0.045);
       // moldura
-      col.fillStyle = "#57505f";
+      col.fillStyle = "#565252";
       col.fillRect(x - f, y - f, w + 2 * f, h + 2 * f);
       hei.fillStyle = "#fff";
       hei.fillRect(x - f, y - f, w + 2 * f, h + 2 * f);
       orm.fillStyle = "rgb(255,110,150)";
       orm.fillRect(x - f, y - f, w + 2 * f, h + 2 * f);
       // vidro
-      col.fillStyle = night ? "#15101f" : "#33465e";
+      col.fillStyle = night ? "#171111" : "#4b4343";
       col.fillRect(x, y, w, h);
       hei.fillStyle = "#2a2a2a";
       hei.fillRect(x, y, w, h);
@@ -151,9 +151,9 @@ export function facadeTextures(night: boolean, size = 512) {
       if (r() < (night ? 0.46 : 0.12)) {
         const c = lights[(r() * lights.length) | 0];
         const g = emi.createRadialGradient(x + w / 2, y + h * 0.15, 0, x + w / 2, y + h * 0.3, h);
-        g.addColorStop(0, "#fff6dd");
+        g.addColorStop(0, "#fef4f4");
         g.addColorStop(0.25, c);
-        g.addColorStop(1, "#2a0f22");
+        g.addColorStop(1, "#320b0c");
         emi.fillStyle = g;
         emi.fillRect(x, y, w, h);
         emi.fillStyle = "rgba(20,6,24,.75)";
@@ -173,7 +173,7 @@ export function facadeTextures(night: boolean, size = 512) {
       }
       // travessas
       for (const c2 of [col, hei, emi, orm] as const) {
-        c2.fillStyle = c2 === col ? "#57505f" : c2 === hei ? "#e0e0e0" : c2 === emi ? "#000" : "rgb(255,110,150)";
+        c2.fillStyle = c2 === col ? "#565252" : c2 === hei ? "#e0e0e0" : c2 === emi ? "#000" : "rgb(255,110,150)";
         c2.fillRect(x + w / 2 - f / 2, y, f, h);
         c2.fillRect(x, y + h * 0.42, w, f);
       }
@@ -190,7 +190,7 @@ export function facadeTextures(night: boolean, size = 512) {
 export function moonTexture() {
   const [c, g] = canvas(512, 256);
   const r = seeded(4);
-  g.fillStyle = "#d9d0c4";
+  g.fillStyle = "#d4d0d0";
   g.fillRect(0, 0, 512, 256);
   for (let i = 0; i < 26; i++) {
     const x = r() * 512;
@@ -250,7 +250,7 @@ export function woodTextures(size = 256) {
   const [cC, col] = canvas(size, size);
   const [, hei] = canvas(size, size);
   const [cR, orm] = canvas(size, size);
-  col.fillStyle = "#c9b8a4";
+  col.fillStyle = "#cbb5b6";
   col.fillRect(0, 0, size, size);
   hei.fillStyle = "#909090";
   hei.fillRect(0, 0, size, size);
@@ -294,7 +294,7 @@ export function machineTextures(size = 256) {
   const [cC, col] = canvas(size, size);
   const [, hei] = canvas(size, size);
   const [cR, orm] = canvas(size, size);
-  col.fillStyle = "#e9e6ea";
+  col.fillStyle = "#e7e7e7";
   col.fillRect(0, 0, size, size);
   hei.fillStyle = "#a0a0a0";
   hei.fillRect(0, 0, size, size);

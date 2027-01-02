@@ -1,4 +1,4 @@
-// Respingo de "sangue" rosa em estilo pop, desenhado só com formas simples.
+// Respingo de "sangue" em estilo pop, desenhado só com formas simples.
 // Valores fixos (sem Math.random) para o HTML do servidor e do cliente baterem.
 
 // Núcleo irregular: vários círculos sobrepostos

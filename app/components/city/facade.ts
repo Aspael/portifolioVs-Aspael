@@ -26,16 +26,16 @@ vec3 room(vec2 cell, vec2 p, vec3 d, float seed){
   float tz = D / max(1e-3, -d.z);
   float t = min(tz, min(tw.x, tw.y));
   vec3 q = vec3(p, 0.) + d * t;
-  vec3 wall = mix(vec3(.80,.62,.50), mix(vec3(.50,.58,.82), vec3(.86,.46,.60), step(.66, b)), step(.33, b));
+  vec3 wall = mix(vec3(.802,.608,.611), mix(vec3(.613,.572,.572), vec3(.799,.489,.493), step(.66, b)), step(.33, b));
   vec3 col = wall;
   float depth = -q.z / D;
   if(t == tz){
     // parede do fundo: quadro e porta
     vec2 f = abs(q.xy - vec2(.32 + .3 * c, .62)) - vec2(.13, .10);
     float fr = max(f.x, f.y);
-    col = mix(col, vec3(.10,.08,.12), step(fr, 0.)); col = mix(col, mix(vec3(.9,.75,.3), vec3(.3,.75,.8), c), step(fr, -.025));
+    col = mix(col, vec3(.097,.085,.085), step(fr, 0.)); col = mix(col, mix(vec3(1.71,.489,.504), vec3(.756,.631,.633), c), step(fr, -.025));
     col = mix(col, wall * .35, step(abs(q.x - (.8 - .6 * step(.5, c))), .09) * step(q.y, .58));
-  } else if(t == tw.y) col = d.y > 0. ? vec3(.86) : vec3(.34,.20,.13) * (.8 + .4 * step(.5, fract(q.x * 5.)));
+  } else if(t == tw.y) col = d.y > 0. ? vec3(.86) : vec3(.459,.161,.165) * (.8 + .4 * step(.5, fract(q.x * 5.)));
   else col = wall * .78;
   // luminária: queda de luz pela distância e canto escuro (oclusão)
   vec3 L = vec3(.5, .9, -.55 * D) - q;
@@ -51,18 +51,18 @@ vec3 room(vec2 cell, vec2 p, vec3 d, float seed){
     if(a < .36) solid = step(abs(m.x - .5), .30) * step(m.y, .34) + step(abs(abs(m.x - .5) - .30), .05) * step(m.y, .42);
     else if(a < .68) solid = step(abs(m.x - .24), .15) * step(m.y, .72) * step(.18, fract(m.y * 5.5));
     else solid = step(length((m - vec2(.72, .46)) * vec2(1., .8)), .13 + .03 * sin(atan(m.y - .46, m.x - .72) * 9.)) + step(abs(m.x - .72), .05) * step(m.y, .3);
-    col = mix(col, mix(vec3(.16,.07,.13), vec3(.05,.13,.09), step(.68, a)), min(solid, 1.));
+    col = mix(col, mix(vec3(.166,.074,.075), vec3(.126,.106,.106), step(.68, a)), min(solid, 1.));
   }
-  vec3 tone = b < .5 ? vec3(1.,.70,.34) : b < .74 ? vec3(1.,.84,.62) : b < .88 ? vec3(1.,.36,.64) : vec3(.42,.86,1.);
+  vec3 tone = b < .5 ? vec3(1.69,.479,.494) : b < .74 ? vec3(1.07,.801,.805) : b < .88 ? vec3(1.12,.352,.362) : vec3(.878,.749,.751);
   float on = step(h21(cell + seed * 1.3 + 11.), ${night ? ".52" : ".14"});
   vec3 lit = col * tone * ${night ? "3.1" : "1.5"} + tone * bulb * ${night ? "5." : "2."};
-  vec3 dark = col * ${night ? "vec3(.035,.028,.075)" : "vec3(.20,.25,.34) * (1. - depth * .6)"};
+  vec3 dark = col * ${night ? "vec3(.042,.03,.03)" : "vec3(.261,.242,.242) * (1. - depth * .6)"};
   vec3 o = mix(dark, lit, on);
   // cortinas logo atrás do vidro
   float open = .26 + .24 * c;
   float cu = step(.55, h21(cell + 5.5 + seed)) * step(open, abs(p.x - .5) + .10);
-  vec3 cloth = mix(vec3(.72,.30,.42), vec3(.78,.74,.70), step(.5, a)) * (.65 + .35 * sin(p.x * 95.));
-  return mix(o, cloth * (on * tone * ${night ? ".62" : ".4"} + ${night ? "vec3(.02,.015,.035)" : "vec3(.16)"}), cu);
+  vec3 cloth = mix(vec3(.744,.304,.309), vec3(.746,.746,.746), step(.5, a)) * (.65 + .35 * sin(p.x * 95.));
+  return mix(o, cloth * (on * tone * ${night ? ".62" : ".4"} + ${night ? "vec3(.023,.016,.016)" : "vec3(.16)"}), cu);
 }`)
       .replace("#include <map_fragment>", /* glsl */ `#include <map_fragment>
         vec3 tile = texture2D(roughnessMap, vRoughnessMapUv).rgb;
