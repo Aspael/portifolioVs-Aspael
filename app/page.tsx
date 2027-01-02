@@ -6,7 +6,7 @@ import { HandbookModal, type Tab } from "./components/Handbook";
 import { DialogueBox, type DialogueState } from "./components/DialogueBox";
 import { VNScene } from "./components/VNScene";
 import { MachineModal } from "./components/Machine";
-import { playStep, wakeAudio } from "./components/footsteps";
+import { playDoorClose, playDoorOpen, playSit, playStep, playTablet, playTap, setMuted, wakeAudio } from "./components/sounds";
 import { Controls } from "./components/Controls";
 import { Close3D } from "./components/Art3D";
 import { LangToggle, useLang } from "./components/LanguageProvider";
@@ -33,6 +33,7 @@ function Hero({ covered, onOpenHandbook, onOpenMachine }: { covered: boolean; on
   const [streetProp, setProp] = useState<StreetProp>(null);
   const [sitting, setSitting] = useState(false);
   const [sound, setSound] = useState(true);
+  const door = useRef(false); // o escurecer da tela é uma porta (e não a volta ao início)
   // sem 3D, a máquina de lanches é a parada depois do último prédio
   const prop = near === cases.length ? "machine" : streetProp;
   const project = cases[room ?? Math.min(near, cases.length - 1)];
@@ -68,12 +69,20 @@ function Hero({ covered, onOpenHandbook, onOpenMachine }: { covered: boolean; on
   }, []);
   const leave = useCallback(() => {
     if (room === null) return;
-    if (city.current) city.current.leave();
-    else enterRoom(null);
+    if (city.current) {
+      door.current = true;
+      city.current.leave();
+    } else {
+      playDoorClose();
+      enterRoom(null);
+    }
   }, [room, enterRoom]);
   const actOnProp = useCallback(() => {
     if (room !== null) return;
-    if (sitting) city.current?.sit(false);
+    if (sitting) {
+      playSit(false);
+      city.current?.sit(false);
+    }
     else if (prop === "machine") onOpenMachine();
     else if (prop === "bench") {
       setTalk(false);
@@ -86,18 +95,43 @@ function Hero({ covered, onOpenHandbook, onOpenMachine }: { covered: boolean; on
     setTalk(true); // no ponto de partida, a apresentação volta
   }, []);
   const spawn = useCallback(() => {
+    door.current = false;
     if (city.current) return city.current.spawn();
     enterRoom(null);
     setNear(0);
     respawn();
   }, [enterRoom, respawn]);
-  const step = useCallback((indoors: boolean) => sound && playStep(indoors), [sound]);
+  // a tela escurece quando a porta abre e clareia quando ela fecha
+  const fade = useCallback((v: boolean) => {
+    setDark(v);
+    if (!door.current) return;
+    if (v) playDoorOpen();
+    else {
+      playDoorClose();
+      door.current = false;
+    }
+  }, []);
+  const sit = useCallback((on: boolean) => {
+    setSitting(on);
+    if (on) playSit(true);
+  }, []);
+  const toggleSound = useCallback((on: boolean) => {
+    setMuted(!on);
+    setSound(on);
+    playTap(); // confirma que o som voltou (calado, não toca)
+  }, []);
   const action = useCallback(() => {
     if (sitting || (room === null && near === cases.length)) actOnProp();
     else if (room === null) {
       setTalk(false);
-      if (city.current) city.current.enter();
-      else enterRoom(near);
+      if (city.current) {
+        door.current = true;
+        wakeAudio();
+        city.current.enter();
+      } else {
+        playDoorOpen();
+        enterRoom(near);
+      }
     } else if (spot === "door") leave();
     else window.open(cases[room].repo, "_blank", "noopener");
   }, [room, near, spot, cases, sitting, leave, enterRoom, actOnProp]);
@@ -113,7 +147,7 @@ function Hero({ covered, onOpenHandbook, onOpenMachine }: { covered: boolean; on
         talking={talk && dialogue.typing}
         covered={covered}
         onOpenHandbook={onOpenHandbook}
-        explore={{ city, room, walking: dir !== 0, face, dark, free: !talk || inside, onNear: setNear, onRoom: enterRoom, onSpot: setSpot, onProp: setProp, onSit: setSitting, onSpawn: respawn, onStep: step, onFade: setDark }}
+        explore={{ city, room, walking: dir !== 0, face, dark, free: !talk || inside, onNear: setNear, onRoom: enterRoom, onSpot: setSpot, onProp: setProp, onSit: sit, onSpawn: respawn, onStep: playStep, onFade: fade }}
       />
 
       {/* Título só para leitores de tela e buscadores (a página precisa de um h1) */}
@@ -148,7 +182,7 @@ function Hero({ covered, onOpenHandbook, onOpenMachine }: { covered: boolean; on
           />
           {!talk && (
             <div className="xp-float">
-              <button type="button" className="xp-chip xp-sound" aria-pressed={sound} aria-label={t.ui.xpSound} title={t.ui.xpSound} onClick={() => setSound(!sound)}>
+              <button type="button" className="xp-chip xp-sound" aria-pressed={sound} aria-label={t.ui.xpSound} title={t.ui.xpSound} onClick={() => toggleSound(!sound)}>
                 {sound ? "🔊" : "🔇"}
               </button>
               <button type="button" className="xp-chip" disabled={dark} onClick={spawn}>
@@ -170,11 +204,17 @@ function Hero({ covered, onOpenHandbook, onOpenMachine }: { covered: boolean; on
 export default function Home() {
   // Aba com que o Handbook abre; null = fechado
   const [handbook, setHandbook] = useState<Tab | null>(null);
-  const openHandbook = useCallback((tab: Tab = "profile") => setHandbook(tab), []);
+  const openHandbook = useCallback((tab: Tab = "profile") => {
+    playTablet(true);
+    setHandbook(tab);
+  }, []);
   const [machine, setMachine] = useState(false);
   const openMachine = useCallback(() => setMachine(true), []);
   const closeMachine = useCallback(() => setMachine(false), []);
-  const closeHandbook = useCallback(() => setHandbook(null), []);
+  const closeHandbook = useCallback(() => {
+    playTablet(false);
+    setHandbook(null);
+  }, []);
 
   return (
     <>

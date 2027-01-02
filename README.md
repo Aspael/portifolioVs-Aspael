@@ -79,7 +79,7 @@ app/
     ├── Handbook.tsx      # tablet com as abas
     ├── Machine.tsx       # máquina de lanches: contatos, habilidades e experiência
     ├── Controls.tsx      # teclado e botões do passeio
-    ├── footsteps.ts      # som dos passos
+    ├── sounds.ts         # sons: passos, porta, banco e tablet
     ├── City3D.tsx        # carrega o motor 3D sob demanda
     └── city/             # motor da cidade
         ├── engine.ts     # cena, câmera e laço de animação

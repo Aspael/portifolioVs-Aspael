@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { caseCategories, getCases, profile, type CaseCategory } from "../data";
+import { playTap } from "./sounds";
 import { useLang } from "./LanguageProvider";
 import { Art3D, Close3D, type Art } from "./Art3D";
 import { ExternalIcon } from "./ProfileIcons";
@@ -393,7 +394,7 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
   };
 
   return (
-    <div className="hb-device relative mx-auto max-w-6xl">
+    <div className="hb-device relative mx-auto max-w-6xl" onClick={(e) => (e.target as Element).closest("button, a") && playTap()}>
       {/* luzes e alto-falante, por cima da moldura 3D */}
       <div className="hb-top" aria-hidden>
         <span className="hb-led size-2.5 rounded-full bg-pop" />
