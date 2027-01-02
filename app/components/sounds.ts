@@ -1,5 +1,5 @@
 /* Sons do site, feitos na hora com Web Audio (nenhum arquivo para baixar):
-   passos, porta, banco, tablet e o ambiente da rua. Cada um junta
+   passos, porta, banco, tablet, máquina e o ambiente da rua. Cada um junta
    ruído filtrado (estalos, pano, madeira) e tons curtos. O contexto só nasce
    num gesto do visitante, como os navegadores exigem. */
 let ctx: AudioContext | null = null;
@@ -167,6 +167,37 @@ export function playTablet(on: boolean) {
   if (!ready()) return;
   hiss(0, 0.02, 0.1, "highpass", 2500);
   (on ? [523, 784, 1047] : [784, 523]).forEach((f, i) => tone(i * 0.075, 0.13, 0.08, f, f * 1.01, "triangle"));
+}
+
+/** Máquina de lanches: a ficha cai e o visor acende; ao fechar, ele apaga */
+export function playMachine(on: boolean) {
+  if (!ready()) return;
+  hiss(0, 0.03, 0.14, "bandpass", 2400, 3);
+  if (on) {
+    [2100, 2750, 2350].forEach((f, i) => tone(0.05 + i * 0.07, 0.16, 0.06, f, f * 0.98, "triangle"));
+    tone(0.3, 0.12, 0.05, 660, 660, "square");
+    tone(0.43, 0.18, 0.05, 990, 990, "square");
+  } else {
+    tone(0.03, 0.1, 0.05, 880, 660, "square");
+    tone(0.13, 0.2, 0.16, 150, 50);
+  }
+}
+
+/** Tecla da máquina; `ok` falso é o aviso de código errado */
+export function playKey(ok: boolean) {
+  if (!ready()) return;
+  tone(0, ok ? 0.07 : 0.22, 0.045, ok ? 1050 : 210, ok ? 1050 : 180, "square");
+}
+
+/** A mola gira e o pacote cai na gaveta */
+export function playVend() {
+  if (!ready()) return;
+  tone(0, 0.07, 0.045, 1050, 1050, "square");
+  tone(0.08, 0.52, 0.05, 62, 74, "sawtooth");
+  hiss(0.08, 0.52, 0.06, "bandpass", 1100, 2, 0.05);
+  tone(0.84, 0.18, 0.32, 140, 48);
+  hiss(0.84, 0.1, 0.2, "lowpass", 900);
+  hiss(0.9, 0.12, 0.07, "highpass", 3000); // o papel do pacote
 }
 
 /* ---------------- Ambiente ----------------

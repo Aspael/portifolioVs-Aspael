@@ -6,7 +6,7 @@ import { HandbookModal, type Tab } from "./components/Handbook";
 import { DialogueBox, type DialogueState } from "./components/DialogueBox";
 import { VNScene } from "./components/VNScene";
 import { MachineModal } from "./components/Machine";
-import { playDoorClose, playDoorOpen, playSit, playStep, playTablet, wakeAudio } from "./components/sounds";
+import { playDoorClose, playDoorOpen, playSit, playStep, playMachine, playTablet, wakeAudio } from "./components/sounds";
 import { Settings } from "./components/Settings";
 import { Controls } from "./components/Controls";
 import { Close3D } from "./components/Art3D";
@@ -204,8 +204,14 @@ export default function Home() {
     setHandbook(tab);
   }, []);
   const [machine, setMachine] = useState(false);
-  const openMachine = useCallback(() => setMachine(true), []);
-  const closeMachine = useCallback(() => setMachine(false), []);
+  const openMachine = useCallback(() => {
+    playMachine(true);
+    setMachine(true);
+  }, []);
+  const closeMachine = useCallback(() => {
+    playMachine(false);
+    setMachine(false);
+  }, []);
   const closeHandbook = useCallback(() => {
     playTablet(false);
     setHandbook(null);
