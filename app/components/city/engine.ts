@@ -26,7 +26,9 @@ const EYE = 1;
 const FOV = 34;
 const PITCH = 0.133; // horizonte a ~72% da altura
 const HOME = 2.6; // onde o passeio começa (longe do banco e da máquina)
-const WALK = 3.1; // unidades por segundo
+const WALK = 2.4; // unidades por segundo
+const STRIDE = 0.42; // chão coberto por um ciclo de passos, em alturas do personagem
+const SOLE = [828, 822, 826, 828]; // linha da sola em cada quadro (de 840 px)
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const FAR = 220;
 
@@ -214,7 +216,8 @@ const GROUND = {
       col += vec3(1.,.70,.42) * pool * pow(max(dot(N, Hv), 0.), mix(24., 90., puddle)) * mix(.10, .5, puddle);
       // sombra de contato: prende os pés do personagem na calçada
       vec2 hd = (vW.xz - hero.xy) / max(hero.z, .01) * vec2(2.7, 5.);
-      col *= 1. - .72 * exp(-dot(hd, hd)) * step(.01, hero.z);
+      vec2 hc = hd * vec2(1.35, 2.6); // núcleo escuro logo abaixo da sola
+      col *= (1. - .62 * exp(-dot(hd, hd)) * step(.01, hero.z)) * (1. - .7 * exp(-dot(hc, hc)) * step(.01, hero.z));
       float fogA = 1. - exp(-dist * dist * fogDensity * fogDensity);
       gl_FragColor = vec4(mix(col, fogColor, fogA) + color * 0., 1.);
     }`,
@@ -570,6 +573,15 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   const soft = new T.HemisphereLight(0xf2ecff, 0x6b5a60, night ? 0.9 : 1);
   soft.layers.set(2);
   scene.add(soft);
+  // sombra de contato dentro das salas (na rua, quem a desenha é o chão)
+  const contact = new T.Mesh(hero.geometry, keep(new T.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+    fragmentShader: "varying vec2 vUv; void main(){ float d = dot(vUv, vUv); gl_FragColor = vec4(0., 0., 0., .8 * smoothstep(1., .1, d)); }",
+  })));
+  contact.rotation.x = -Math.PI / 2;
+  contact.visible = false;
+  scene.add(contact);
   let sheets: T.Texture[] = [];
   let heroZ = 6.5;
   const loader = new T.TextureLoader();
@@ -657,9 +669,13 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   };
   const screen = new T.Vector2(1, 1);
   const ray = new T.Vector3();
+  // câmera em repouso: o personagem é posicionado por ela, então fica preso ao
+  // chão quando o mouse balança a câmera de verdade
+  const still = new T.PerspectiveCamera(FOV, 1, 0.5, FAR);
+  still.position.set(0, EYE, 0);
   const onPlane = (nx: number, ny: number, out: T.Vector3) => {
-    ray.set(nx, ny, 0.5).unproject(camera).sub(camera.position);
-    return out.copy(camera.position).addScaledVector(ray, (-heroZ - camera.position.z) / ray.z);
+    ray.set(nx, ny, 0.5).unproject(still).sub(still.position);
+    return out.copy(still.position).addScaledVector(ray, -heroZ / ray.z);
   };
   const lo = new T.Vector3();
   const hi = new T.Vector3();
@@ -672,47 +688,51 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     const y0 = 1 - (a.bottom - c.top) / c.height;
     const y1 = 1 - (a.top - c.top) / c.height;
     // distância em que os pés tocam o chão (com limites para telas em pé)
-    ray.set(0, y0 * 2 - 1, 0.5).unproject(camera).sub(camera.position);
-    const want = ray.y < 0 ? (camera.position.y / -ray.y) * -ray.z : 7.4;
-    heroZ += (Math.min(7.4, Math.max(5, want)) - heroZ) * (frame ? 0.1 : 1);
+    ray.set(0, y0 * 2 - 1, 0.5).unproject(still).sub(still.position);
+    const want = ray.y < 0 ? (EYE / -ray.y) * -ray.z : 8;
+    heroZ += (Math.min(8, Math.max(5, want)) - heroZ) * (frame ? 0.1 : 1);
     onPlane(x0 * 2 - 1, y0 * 2 - 1, lo);
     onPlane(x1 * 2 - 1, y1 * 2 - 1, hi);
-    hero.position.set((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, -heroZ);
+    // parado, fica no quadro 0 (os dois pés no chão)
+    const moving = mode === "enter" || Math.abs(speed) > 0.25;
+    const k = moving ? Math.floor(step) % FRAMES : 0;
+    hero.position.set((lo.x + hi.x) / 2, 0, -heroZ);
     hero.scale.set((hi.x - lo.x) * face, hi.y - lo.y, 1);
+    // a sola nunca sai do chão: quem se mexe é o corpo, que cede a cada passo
+    // e respira quando está parado
+    hero.scale.y *= moving ? 1 - 0.014 * Math.abs(Math.cos((step * Math.PI) / 2)) : 1 + 0.006 * Math.sin(time * 1.4);
+    let feet = 0;
     const size = Math.abs(hero.scale.x);
     const k0 = act.sit.value;
     if (k0 > 0) {
       const z = T.MathUtils.lerp(-heroZ, -8.42, k0);
-      const feet = T.MathUtils.lerp(hero.position.y - hero.scale.y / 2, 0.02, k0) + Math.sin(k0 * Math.PI) * 0.18;
-      hero.position.set((hero.position.x * -z) / heroZ, feet + hero.scale.y / 2, z);
+      feet = Math.sin(k0 * Math.PI) * 0.18;
+      hero.position.set((hero.position.x * -z) / heroZ, 0, z);
     }
-    // o corpo sobe e desce a cada passo
-    if (Math.abs(speed) > 0.25) hero.position.y += Math.abs(Math.sin((step * Math.PI) / 2)) * 0.045;
     if (mode === "enter") {
       // atravessa a rua até a porta, pulando a grade
       const e = Math.min(1, trip);
-      const k = e * e * (3 - 2 * e);
+      const go = e * e * (3 - 2 * e);
       const s = spots[at];
-      const feet = hero.position.y - hero.scale.y / 2;
-      const small = 1 + (1.25 / hero.scale.y - 1) * k;
-      const z = T.MathUtils.lerp(-heroZ, s.zf + 0.45, k);
-      const hop = Math.max(0, 1 - Math.abs(z + 9) / 1.4) * 0.55;
+      const small = 1 + (1.25 / hero.scale.y - 1) * go;
+      const z = T.MathUtils.lerp(-heroZ, s.zf + 0.45, go);
+      feet = Math.max(0, 1 - Math.abs(z + 9) / 1.4) * 0.55;
       hero.scale.multiplyScalar(small).setZ(1);
-      hero.position.set(T.MathUtils.lerp(hero.position.x, s.door + shift(s.door), k), T.MathUtils.lerp(feet, 0.02, k) + hop + hero.scale.y / 2, z);
+      hero.position.set(T.MathUtils.lerp(hero.position.x, s.door + shift(s.door), go), 0, z);
     }
+    hero.position.y = feet + hero.scale.y * (0.5 - (840 - SOLE[k]) / 840);
+    contact.visible = !!room;
+    contact.position.set(hero.position.x, 0.012, hero.position.z + 0.02);
+    contact.scale.set(size * 0.62, size * 0.24, 1);
     star.position.copy(hero.position);
     star.scale.copy(hero.scale);
     gu.hero.value.set(hero.position.x, hero.position.z, mode === "enter" ? Math.abs(hero.scale.x) : size);
-    // parado, fica no quadro 0 (os dois pés no chão)
-    const k = mode === "enter" || Math.abs(speed) > 0.25 ? Math.floor(step) % FRAMES : 0;
     sheets.forEach((m) => m.offset.set(0, 1 - (k + 1) / FRAMES));
     perform(k);
-    if (mode === "enter" || k0 > 0) {
-      const w = Math.abs(hero.scale.x) / 2;
-      lo.set(hero.position.x - w, hero.position.y - hero.scale.y / 2, hero.position.z).project(camera);
-      hi.set(hero.position.x + w, hero.position.y + hero.scale.y / 2, hero.position.z).project(camera);
-      post.uniforms.hero.value.set(lo.x / 2 + 0.5, lo.y / 2 + 0.5, hi.x / 2 + 0.5, hi.y / 2 + 0.5);
-    } else post.uniforms.hero.value.set(x0, y0, x1, y1);
+    const w = Math.abs(hero.scale.x) / 2;
+    lo.set(hero.position.x - w, hero.position.y - hero.scale.y / 2, hero.position.z).project(camera);
+    hi.set(hero.position.x + w, hero.position.y + hero.scale.y / 2, hero.position.z).project(camera);
+    post.uniforms.hero.value.set(lo.x / 2 + 0.5, lo.y / 2 + 0.5, hi.x / 2 + 0.5, hi.y / 2 + 0.5);
     post.uniforms.heroZ.value = -hero.position.z;
   };
 
@@ -781,7 +801,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     if (Math.abs(speed) < 0.02) speed = 0;
     if (dir && free) face = dir;
     const foot = Math.floor(step);
-    step += dt * (mode === "enter" ? 9 : Math.abs(speed) * 2.9);
+    step += dt * (mode === "enter" ? 9 : (Math.abs(speed) * FRAMES) / (STRIDE * Math.max(0.5, hero.scale.y)));
     // quadros 1 e 3: o pé da frente toca o chão
     if (Math.floor(step) !== foot && Math.floor(step) % 2 && (mode === "enter" || Math.abs(speed) > 0.6)) footfall();
     // banco: o cenário desliza até ele ficar sob o personagem, e aí ele senta
@@ -853,6 +873,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   /* ---- tamanho e qualidade ---- */
   const native = Math.min(window.devicePixelRatio || 1, 1.5);
   let quality = native;
+  let pitch = PITCH;
   let W = 1;
   let H = 1;
   const v = new T.Vector3();
@@ -860,7 +881,7 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     // presa à tela (canto de cima à direita), no tamanho certo em qualquer proporção
     const small = W < 768;
     camera.position.set(0, EYE, 0);
-    camera.rotation.set(PITCH, 0, 0);
+    camera.rotation.set(pitch, 0, 0);
     camera.updateMatrixWorld();
     v.set(small ? 0.55 : 0.64, small ? 0.76 : 0.6, 0.5).unproject(camera).sub(camera.position).normalize();
     orb.position.copy(camera.position).addScaledVector(v, 150);
@@ -872,6 +893,12 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     H = canvas.clientHeight || 1;
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
+    still.aspect = camera.aspect;
+    still.updateProjectionMatrix();
+    // em pé, a câmera olha mais para baixo: o chão aparece acima dos botões
+    pitch = W < H ? 0.085 : PITCH;
+    still.rotation.set(pitch, 0, 0);
+    still.updateMatrixWorld();
     renderer.setPixelRatio(native);
     renderer.setSize(W, H, false);
     const w = Math.max(2, Math.round(W * quality));
@@ -911,8 +938,8 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     travel(dt);
     cx += (px - cx) * Math.min(1, dt * 3);
     cy += (py - cy) * Math.min(1, dt * 3);
-    camera.position.set(cx * 0.55, EYE - cy * 0.16 + Math.sin(time * 0.5) * 0.015, 0);
-    camera.rotation.set(PITCH, -cx * 0.018, 0);
+    camera.position.set(cx * 0.28, EYE - cy * 0.16 + Math.sin(time * 0.5) * 0.015, 0);
+    camera.rotation.set(pitch, -cx * 0.018, 0);
 
     rows.forEach(({ period, copies }) => {
       // com duas cópias, a primeira começa logo à esquerda da tela
