@@ -34,8 +34,8 @@ export async function loadIcons(): Promise<Icons> {
   return out;
 }
 
-/** Família da fonte de título (o next/font gera um nome próprio) */
-const family = () => getComputedStyle(document.documentElement).getPropertyValue("--nf-strike").trim() || "Impact";
+/** Família da fonte de título (a lista inteira: o que falta numa sai da seguinte) */
+const family = () => getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim() || "Impact";
 export const loadFont = () => document.fonts.load(`64px ${family()}`).catch(() => []);
 
 function fit(g: CanvasRenderingContext2D, text: string, max: number, size: number) {
@@ -466,7 +466,10 @@ export function createRoom(mats: Record<Kind, T.Material>, night: boolean, narro
       g.lineTo(0, 74);
       g.fill();
       g.fillStyle = "#0c0b0b";
-      fit(g, `${p.category} · ${p.status}`, 570, 42);
+      // pequeno demais para a fonte de título: usa a de texto
+      let cs = 38;
+      do g.font = `700 ${cs}px 'M PLUS 1p', 'Segoe UI', sans-serif`;
+      while (g.measureText(`${p.category} · ${p.status}`).width > 550 && (cs -= 2) > 20);
       g.fillText(`${p.category} · ${p.status}`, 40, 52);
       g.fillStyle = "#f2f1f1";
       const s = fit(g, p.title.toUpperCase(), 944, 124);

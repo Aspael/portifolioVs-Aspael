@@ -8,7 +8,7 @@
   --color-acid: #ffb8b0;
   --color-glitch: #ff6a5c;
 
-  --font-display: var(--nf-strike), Impact, "Arial Narrow", sans-serif;
+  --font-display: var(--nf-killing), var(--nf-strike), Impact, "Arial Narrow", sans-serif;
   --font-text: var(--nf-text), "Hiragino Sans", "Segoe UI", sans-serif;
   --font-code: var(--nf-code), ui-monospace, monospace;
   --font-pixel: var(--nf-pixel), ui-monospace, monospace;
