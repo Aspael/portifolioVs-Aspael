@@ -1,12 +1,11 @@
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { facadeShader } from "./facade";
-import { createPuffs } from "./steps";
 import { BENCH_X, buildRow, buildStreet, CLIP, clipmap, LAMP, LAMP_X, MACHINE_X, NEON, STREET, type Kind } from "./geometry";
 import { createPost, GRADE } from "./post";
 import { ATMOSPHERE, bakeAtmosphere } from "./sky";
 import { createRoom, createSigns, loadFont, loadIcons, ROOM, type Icons, type Place } from "./world";
-import { facadeTextures, grainNormal, machineTextures, moonTexture, noiseTexture, seeded, woodTextures } from "./textures";
+import { facadeTextures, grainNormal, machineTextures, moonTexture, noiseTexture, woodTextures } from "./textures";
 
 /* ============================================================
    Cidade 3D em tempo real (WebGL), atrás do personagem.
@@ -174,15 +173,11 @@ const GROUND = {
       float puddle = smoothstep(.50, .60, n1.r * .75 + n1.g * .25) * mix(.75, 1., road);
       float wet = mix(.10, .42, night) + puddle * mix(.5, .58, night);
       base *= 1. - wet * .45;
-      // pisadas: marca que seca aos poucos e uma ondinha que se abre
-      float ring = 0.;
+      // pisadas: marca que seca aos poucos
       if(p.y < 9.3) for(int i = 0; i < 6; i++){
         vec4 st = steps[i];
         vec2 sd = p - st.xy;
-        float d = length(sd * vec2(1., .8));
         base *= 1. - .5 * st.w * smoothstep(1., .55, length(sd / vec2(.17, .12))) * (1. - smoothstep(.6, 2.6, st.z));
-        float r = st.z * 1.25;
-        ring += st.w * smoothstep(.085, 0., abs(d - r)) * (1. - smoothstep(.1, .75, st.z));
       }
       // relevo do piso (mapa de normais) e sombras suaves
       vec3 gn = texture2D(grain, p * .9).xyz * 2. - 1.;
@@ -217,7 +212,6 @@ const GROUND = {
       // brilho direto da lâmpada no piso úmido
       vec3 Hv = normalize(Ld + V);
       col += vec3(1.,.70,.42) * pool * pow(max(dot(N, Hv), 0.), mix(24., 90., puddle)) * mix(.10, .5, puddle);
-      col += ring * mix(vec3(.20,.20,.24), vec3(.34,.15,.30), night) * (.5 + wet);
       // sombra de contato: prende os pés do personagem na calçada
       vec2 hd = (vW.xz - hero.xy) / max(hero.z, .01) * vec2(2.7, 5.);
       col *= 1. - .72 * exp(-dot(hd, hd)) * step(.01, hero.z);
@@ -557,23 +551,6 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   scene.add(arrow);
   outside.push(arrow);
 
-  /* ---- partículas 3D: cubos, raios e fichas de metal pintado ---- */
-  const bolt = new T.Shape([[0.3, 2], [-1.1, -0.3], [-0.1, -0.3], [-0.5, -2], [1.1, 0.5], [0.15, 0.5], [0.9, 2]].map((p) => new T.Vector2(p[0], p[1])));
-  const shapes: [T.BufferGeometry, number][] = [
-    [new T.BoxGeometry(1, 1, 1), NEON.pop],
-    [new T.ExtrudeGeometry(bolt, { depth: 0.5, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2 }).scale(0.36, 0.36, 0.36).center(), NEON.acid],
-    [new T.CylinderGeometry(0.6, 0.6, 0.18, 28).rotateX(Math.PI / 2), NEON.glitch],
-  ];
-  const rnd = seeded(5);
-  const bits = shapes.map(([g, c]) => {
-    keep(g);
-    const m = new T.InstancedMesh(g, keep(new T.MeshStandardMaterial({ color: c, metalness: 0.55, roughness: 0.25, emissive: c, emissiveIntensity: night ? 0.55 : 0.08, envMapIntensity: 1.6 })), 7);
-    m.frustumCulled = false;
-    scene.add(m);
-    trash.push(m);
-    return { m, list: Array.from({ length: 7 }, () => ({ x: rnd(), y: rnd(), z: -(5.4 + rnd() * 9), s: 0.05 + rnd() * 0.07, v: 0.25 + rnd() * 0.35, r: rnd() * 6 })) };
-  });
-
   /* ---- personagem ---- */
   const FRAMES = 4;
   const hero = new T.Mesh(keep(new T.PlaneGeometry(1, 1)));
@@ -786,13 +763,10 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     outside.forEach((o) => (o.visible = true));
     mode = "street";
   };
-  const puffs = keep(createPuffs(night));
-  scene.add(puffs.mesh);
   let print = 0;
   const footfall = () => {
     const x = hero.position.x + face * 0.22;
     const z = hero.position.z + 0.12;
-    puffs.emit(x, hero.position.y - hero.scale.y / 2 + 0.05, z, room ? inside : scroll, face);
     if (!room) prints[print++ % prints.length].set(x + scroll, -z, 0, 1);
     opts.onStep(!!room);
   };
@@ -814,7 +788,6 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     if (mode === "sit") scroll += (seat - scroll) * Math.min(1, dt * 9);
     const settled = mode === "sit" && Math.abs(seat - scroll) < 0.12;
     act.sit.value = Math.min(1, Math.max(0, act.sit.value + (settled ? lag : mode === "sit" ? 0 : -lag) / 0.32));
-    puffs.update(dt, room ? inside : scroll);
     prints.forEach((p) => (p.z += dt));
     if (mode === "enter") {
       trip += lag / 1.1;
@@ -932,10 +905,6 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
   let dead = false;
   let slow = 0;
   let count = 0;
-  const m4 = new T.Matrix4();
-  const qt = new T.Quaternion();
-  const eu = new T.Euler();
-  const sc = new T.Vector3();
 
   const draw = (dt: number) => {
     time += dt;
@@ -969,19 +938,6 @@ export function createCity(canvas: HTMLCanvasElement, opts: { night: boolean; ca
     mists.forEach((m) => {
       m.uniforms.time.value = time;
       m.uniforms.off.value = scroll;
-    });
-
-    bits.forEach(({ m, list }) => {
-      list.forEach((b, i) => {
-        const half = -b.z * 0.306 * Math.max(camera.aspect, 0.8) + 0.6;
-        const y = ((b.y * 6 + time * b.v) % 6) - 0.2;
-        const x = ((((b.x * 2 * half - scroll * 0.5) % (2 * half)) + 2 * half) % (2 * half)) - half;
-        const fade = Math.min(1, y * 2 + 0.4, (5.8 - y) * 1.5);
-        eu.set(time * 0.7 + b.r, time * 0.9 + b.r * 2, 0);
-        m4.compose(v.set(x, y, b.z), qt.setFromEuler(eu), sc.setScalar(Math.max(0.0001, b.s * fade)));
-        m.setMatrixAt(i, m4);
-      });
-      m.instanceMatrix.needsUpdate = true;
     });
 
     camera.updateMatrixWorld();

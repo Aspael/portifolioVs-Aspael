@@ -910,21 +910,6 @@ body::after {
   pointer-events: none;
 }
 
-/* partículas de dados subindo */
-.vn-bit {
-  position: absolute;
-  bottom: -50px;
-  opacity: 0;
-  background: center / contain no-repeat;
-  animation: vn-rise linear infinite;
-}
-@keyframes vn-rise {
-  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
-  10% { opacity: 0.8; }
-  85% { opacity: 0.6; }
-  100% { transform: translate3d(var(--drift), -105vh, 0) rotate(360deg); opacity: 0; }
-}
-
 /* personagem */
 .vn-char {
   position: absolute;
