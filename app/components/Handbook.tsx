@@ -404,7 +404,7 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
 
       {/* a tela avança sobre a parte de dentro da moldura */}
       <div className="hb-inner">
-        <div onPointerMove={trackGrid} className="hb-screen group/screen relative overflow-hidden rounded-[10px] bg-[#120d16] text-paper">
+        <div onPointerMove={trackGrid} className="hb-screen group/screen relative overflow-hidden rounded-[10px] bg-[#130e0e] text-paper">
           {/* conteúdo que "liga" como uma TV */}
           <div className="hb-power relative">
             <div className="hb-grid pointer-events-none absolute inset-0" />
@@ -476,7 +476,7 @@ export function Handbook({ initialTab = "profile" }: { initialTab?: Tab }) {
           <div className="hb-scan pointer-events-none absolute inset-0" aria-hidden />
           <div className="hb-glare pointer-events-none absolute inset-0" aria-hidden />
           {/* tela de boot ao ligar */}
-          <div className="hb-boot pointer-events-none absolute inset-0 grid place-items-center bg-[#120d16]" aria-hidden>
+          <div className="hb-boot pointer-events-none absolute inset-0 grid place-items-center bg-[#130e0e]" aria-hidden>
             <span className="font-pixel text-xs text-pop sm:text-sm">{t.ui.card}</span>
           </div>
         </div>

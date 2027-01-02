@@ -55,7 +55,15 @@ export function City3D({ night, paused, places, explore, onStatus }: { night: bo
         if (gone) return;
         city.current = createCity(canvas, {
           night,
-          anchor: () => el.closest(".vn")?.querySelector(".vn-char-talk")?.getBoundingClientRect() ?? null,
+          // lugar do personagem sem o parallax do mouse: na cena 3D ele fica preso ao chão
+          anchor: () => {
+            const char = el.closest(".vn")?.querySelector<HTMLElement>(".vn-char");
+            const layer = char?.closest<HTMLElement>(".vn-layer");
+            if (!char || !layer) return null;
+            const r = char.getBoundingClientRect();
+            const m = new DOMMatrix(getComputedStyle(layer).transform);
+            return new DOMRect(r.x - m.e, r.y - m.f, r.width, r.height);
+          },
           calm: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
           places: now.current.places,
           room: now.current.explore.room,

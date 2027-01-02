@@ -13,7 +13,7 @@ import { City3D, type Explore } from "./City3D";
    Camadas (de trás para frente), cada uma com sua profundidade
    para o parallax do mouse:
      céu (estrelas / nuvens e pássaros) → lua ou sol → cidade distante
-     → cidade próxima → rua → partículas → personagem → efeitos
+     → cidade próxima → rua → personagem → efeitos
 
    O cenário é 3D em tempo real (City3D + pasta city/). As camadas em PNG
    abaixo aparecem até ele carregar e ficam como reserva nos aparelhos sem
@@ -76,21 +76,6 @@ const birds = [
   { y: 11, s: 0.6, dur: 22, delay: -5.1 },
   { y: 30, s: 0.85, dur: 31, delay: -18 },
 ];
-
-// Partículas de "dados" subindo
-const bits = (() => {
-  const r = seeded(5);
-  const shapes = ["cube", "bolt", "token"];
-  return Array.from({ length: 14 }, (_, i) => ({
-    x: Math.round(r() * 1000) / 10,
-    size: 14 + Math.round(r() * 12),
-    dur: 9 + Math.round(r() * 90) / 10,
-    delay: -Math.round(r() * 180) / 10,
-    drift: Math.round((r() - 0.5) * 160),
-    art: `url(/3d/${shapes[i % shapes.length]}.png)`,
-    front: r() < 0.3,
-  }));
-})();
 
 const layer = (depth: number) => ({ "--d": depth }) as CSSProperties;
 
@@ -349,19 +334,6 @@ export function VNScene({ beat, talking, covered, onOpenHandbook, explore }: { b
         </div>
         </div>
 
-        {/* partículas de trás */}
-        <div className="vn-layer" style={layer(34)}>
-          {bits
-            .filter((b) => !b.front)
-            .map((b, i) => (
-              <span
-                key={i}
-                className="vn-bit"
-                style={{ left: `${b.x}%`, width: b.size, height: b.size, backgroundImage: b.art, animationDuration: `${b.dur}s`, animationDelay: `${b.delay}s`, "--drift": `${b.drift}px` } as CSSProperties}
-              />
-            ))}
-        </div>
-
           </>
         )}
 
@@ -394,21 +366,6 @@ export function VNScene({ beat, talking, covered, onOpenHandbook, explore }: { b
             </div>
           </div>
         </div>
-
-        {/* partículas da frente (no 3D elas são objetos da cena) */}
-        {!gl && (
-        <div className="vn-layer" style={layer(60)}>
-          {bits
-            .filter((b) => b.front)
-            .map((b, i) => (
-              <span
-                key={i}
-                className="vn-bit vn-bit-front"
-                style={{ left: `${b.x}%`, width: b.size * 1.8, height: b.size * 1.8, backgroundImage: b.art, animationDuration: `${b.dur * 0.7}s`, animationDelay: `${b.delay}s`, "--drift": `${b.drift}px` } as CSSProperties}
-              />
-              ))}
-        </div>
-        )}
 
         {/* raio de sol varrendo a cena (dia) */}
         {!gl && <div className="vn-flat"><div className="vn-sunbeam vn-day-only" /></div>}

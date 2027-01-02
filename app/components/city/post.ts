@@ -71,8 +71,8 @@ vec3 grade(vec3 col, float night){
   // exposição, curva de filme e cor
   col = aces(col * mix(1.05, 1.55, night));
   float l = dot(col, vec3(.2126,.7152,.0722));
-  vec3 shadow = mix(vec3(.97,.98,1.06), vec3(.93,.90,1.13), night);
-  vec3 light = mix(vec3(1.05,1.01,.95), vec3(1.07,.99,.97), night);
+  vec3 shadow = mix(vec3(.984,.984,.984), vec3(.935,.92,.92), night);
+  vec3 light = mix(vec3(1.01,1.01,1.01), vec3(1.01,1.01,1.01), night);
   col *= mix(shadow, light, smoothstep(.05, .7, l));
   col = mix(vec3(l), col, 1.16);
   col = mix(col, col * col * (3. - 2. * col), .22);
@@ -151,14 +151,14 @@ void main(){
   // perspectiva aérea (Rayleigh): com a distância o azul se perde da cor do
   // objeto e volta como luz espalhada no caminho
   vec3 ext = exp(-min(z, 120.) * vec3(5.8, 13.5, 33.1) * mix(1.9e-4, .4e-4, night));
-  col = mix(col, col * ext + (1. - ext) * mix(vec3(.55,.74,1.05), vec3(.07,.035,.15), night), step(z, 112.) * (1. - me));
+  col = mix(col, col * ext + (1. - ext) * mix(vec3(.30,.05,.045), vec3(.02,.004,.004), night), step(z, 112.) * (1. - me));
   // dispersão da luz no ar: a névoa distante acende na direção do astro
   float air = 1. - exp(-min(z, 120.) * .011);
-  col += air * (exp(-s2 * 2.6) * .7 + exp(-s2 * 16.)) * mix(vec3(.34,.24,.13), vec3(.105,.030,.075), night);
-  // halo prismático: gelo fino no ar separa as cores em volta da lua / do sol
+  col += air * (exp(-s2 * 2.6) * .7 + exp(-s2 * 16.)) * mix(vec3(.517,.182,.186), vec3(.062,.008,.009), night);
+  // halo prismático: gelo fino no ar acende um anel em volta da lua / do sol
   float rd = sqrt(s2);
   vec3 rq = (vec3(rd) - vec3(.262,.276,.290)) / .016;
-  vec3 ring = exp(-rq * rq);
+  vec3 ring = exp(-rq.g * rq.g) * vec3(1.,.32,.30);
   col += ring * air * step(112., z) * mix(.05, .035, night);
 
   // raios crepusculares: a luz do astro passa pelos vãos entre os prédios e
@@ -171,7 +171,7 @@ void main(){
   float ang = atan(sd.y, sd.x);
   float gaps = .62 + .38 * sin(ang * 13. + sin(ang * 5. + time * .628) * 1.6) * sin(ang * 29. + 1.3); // vãos entre nuvens
   rays = rays / 9.6;
-  col += rays * gaps * exp(-s2 * 1.5) * mix(1., .35, step(112., z)) * mix(vec3(1.,.80,.50) * .62, vec3(.72,.42,.78) * .30, night);
+  col += rays * gaps * exp(-s2 * 1.5) * mix(1., .35, step(112., z)) * mix(vec3(1.27,.7,.707) * .62, vec3(.70,.30,.30) * .17, night);
 
   col = grade(col, night);
   col *= 1. - smoothstep(.12, .62, r2) * .55;
