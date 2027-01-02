@@ -1,6 +1,3 @@
-# Portfólio de George Lucas
-
-Portfólio interativo em formato de visual novel. O visitante anda com o personagem por uma cidade 3D em tempo real e entra nos prédios, um para cada projeto. Ele também conversa com o visitante e carrega um tablet: ao tocar nele, abre o **Handbook**, com perfil, habilidades, projetos e contato.
 
 ![Cena inicial à noite](docs/prints/cena-noite.jpg)
 
