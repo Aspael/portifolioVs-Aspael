@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLang } from "./LanguageProvider";
+import { playTap, readPrefs, serverPrefs, setPrefs, subscribePrefs } from "./sounds";
 
-/* Engrenagem ao lado do idioma: abre uma janelinha com o som e a volta ao
-   ponto de partida. Fecha no Esc, clicando fora ou ao voltar ao spawn. */
-export function Settings({ sound, onSound, onSpawn, disabled }: { sound: boolean; onSound: (on: boolean) => void; onSpawn: () => void; /** porta se abrindo */ disabled: boolean }) {
+/* Engrenagem ao lado do idioma: abre uma janelinha com os efeitos sonoros, o som
+   ambiente e a volta ao ponto de partida. Fecha no Esc, clicando fora ou ao voltar ao spawn. */
+export function Settings({ onSpawn, disabled }: { onSpawn: () => void; /** porta se abrindo */ disabled: boolean }) {
   const { t } = useLang();
+  const sound = useSyncExternalStore(subscribePrefs, readPrefs, serverPrefs);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const gear = useRef<HTMLButtonElement>(null);
@@ -38,10 +40,22 @@ export function Settings({ sound, onSound, onSpawn, disabled }: { sound: boolean
       {open && (
         <div role="dialog" aria-label={t.ui.settings} className="cfg-pop">
           <p className="cfg-title">{t.ui.settings}</p>
-          <button type="button" role="switch" aria-checked={sound} className="cfg-row" onClick={() => onSound(!sound)}>
-            <span>{t.ui.xpSound}</span>
-            <span className="cfg-switch" aria-hidden />
-          </button>
+          {(["effects", "ambience"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="switch"
+              aria-checked={sound[k]}
+              className="cfg-row"
+              onClick={() => {
+                setPrefs({ [k]: !sound[k] });
+                playTap();
+              }}
+            >
+              <span>{k === "effects" ? t.ui.xpSound : t.ui.ambience}</span>
+              <span className="cfg-switch" aria-hidden />
+            </button>
+          ))}
           <button
             type="button"
             className="cfg-row"

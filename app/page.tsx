@@ -6,7 +6,7 @@ import { HandbookModal, type Tab } from "./components/Handbook";
 import { DialogueBox, type DialogueState } from "./components/DialogueBox";
 import { VNScene } from "./components/VNScene";
 import { MachineModal } from "./components/Machine";
-import { playDoorClose, playDoorOpen, playSit, playStep, playTablet, playTap, setMuted, wakeAudio } from "./components/sounds";
+import { playDoorClose, playDoorOpen, playSit, playStep, playTablet, wakeAudio } from "./components/sounds";
 import { Settings } from "./components/Settings";
 import { Controls } from "./components/Controls";
 import { Close3D } from "./components/Art3D";
@@ -33,7 +33,6 @@ function Hero({ covered, onOpenHandbook, onOpenMachine }: { covered: boolean; on
   const [walked, setWalked] = useState(false); // já descobriu que dá para andar
   const [streetProp, setProp] = useState<StreetProp>(null);
   const [sitting, setSitting] = useState(false);
-  const [sound, setSound] = useState(true);
   const door = useRef(false); // o escurecer da tela é uma porta (e não a volta ao início)
   // sem 3D, a máquina de lanches é a parada depois do último prédio
   const prop = near === cases.length ? "machine" : streetProp;
@@ -116,10 +115,11 @@ function Hero({ covered, onOpenHandbook, onOpenMachine }: { covered: boolean; on
     setSitting(on);
     if (on) playSit(true);
   }, []);
-  const toggleSound = useCallback((on: boolean) => {
-    setMuted(!on);
-    setSound(on);
-    playTap(); // confirma que o som voltou (calado, não toca)
+  // o navegador só libera áudio num gesto (no toque, ao soltar o dedo): o primeiro liga o som ambiente
+  useEffect(() => {
+    const events = ["pointerup", "keydown"] as const;
+    events.forEach((e) => window.addEventListener(e, wakeAudio));
+    return () => events.forEach((e) => window.removeEventListener(e, wakeAudio));
   }, []);
   const action = useCallback(() => {
     if (sitting || (room === null && near === cases.length)) actOnProp();
@@ -156,7 +156,7 @@ function Hero({ covered, onOpenHandbook, onOpenMachine }: { covered: boolean; on
         {profile.name} — {t.role}
       </h1>
 
-      <Settings sound={sound} onSound={toggleSound} onSpawn={spawn} disabled={dark} />
+      <Settings onSpawn={spawn} disabled={dark} />
 
       {inside && <Close3D label={t.ui.xpLeave} onClick={leave} className="xp-close" />}
 

@@ -6,6 +6,7 @@ import { getCases, type Lang } from "../data";
 import type { Tab } from "./Handbook";
 import { Art3D, type Art } from "./Art3D";
 import { City3D, type Explore } from "./City3D";
+import { setAmbience } from "./sounds";
 
 /* ============================================================
    Cena de visual novel da seção inicial.
@@ -222,6 +223,8 @@ export function VNScene({ beat, talking, covered, onOpenHandbook, explore }: { b
   const root = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
   const { time, night } = useManausClock(lang);
+  const indoors = explore.room !== null;
+  useEffect(() => setAmbience(night, indoors), [night, indoors]);
   // Cenário 3D no ar? (false = mostra as camadas em PNG)
   const [gl, setGl] = useState(false);
   const places = useMemo(
