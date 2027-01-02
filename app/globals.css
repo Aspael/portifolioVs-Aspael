@@ -1399,6 +1399,94 @@ body::after {
   .xp-act kbd,
   .xp-prop kbd { display: none; }
 }
+/* engrenagem de configurações (Settings) */
+.cfg {
+  position: fixed;
+  z-index: 56;
+  top: 0.9rem;
+  left: 9.75rem;
+}
+@media (min-width: 768px) {
+  .cfg { top: 1.4rem; left: 10.5rem; }
+}
+.cfg-gear {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-paper);
+  background: var(--color-ink);
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--color-blood);
+  cursor: pointer;
+}
+.cfg-gear svg {
+  width: 26px;
+  height: 26px;
+  transition: rotate 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.cfg-gear:hover svg,
+.cfg-gear[aria-expanded="true"] svg { rotate: 60deg; }
+.cfg-gear:hover,
+.cfg-gear[aria-expanded="true"] {
+  color: var(--color-ink);
+  background: var(--color-pop);
+}
+.cfg-pop {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 0;
+  display: grid;
+  gap: 10px;
+  width: 290px;
+  padding: 14px;
+  font-family: var(--font-display);
+  color: var(--color-paper);
+  background: var(--color-ink);
+  border: 3px solid var(--color-paper);
+  border-radius: 12px;
+  box-shadow: 6px 6px 0 var(--color-blood);
+  animation: xp-pop 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
+  transform-origin: 20px 0;
+}
+.cfg-title {
+  font-size: 22px;
+  line-height: 1;
+  color: var(--color-pop);
+}
+.cfg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 46px;
+  padding: 4px 12px;
+  font-size: 17px;
+  text-align: left;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.cfg-row:hover { background: var(--color-acid); }
+.cfg-gear:focus-visible,
+.cfg-row:focus-visible {
+  outline: 3px solid var(--color-acid);
+  outline-offset: 2px;
+}
+.cfg-switch {
+  flex: none;
+  width: 44px;
+  height: 24px;
+  background: radial-gradient(circle at 12px 50%, var(--color-paper) 8px, transparent 9px) #645d5d;
+  border-radius: 99px;
+}
+.cfg-row[aria-checked="true"] .cfg-switch {
+  background: radial-gradient(circle at 32px 50%, var(--color-paper) 8px, transparent 9px) var(--color-blood);
+}
+@media (max-width: 479px) {
+  .cfg-pop { left: auto; right: max(-9rem, calc(-100vw + 9.75rem + 44px + 1rem)); }
+}
 /* máquina de lanches (Machine) */
 .vm {
   padding: 14px;

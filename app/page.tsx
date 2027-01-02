@@ -7,6 +7,7 @@ import { DialogueBox, type DialogueState } from "./components/DialogueBox";
 import { VNScene } from "./components/VNScene";
 import { MachineModal } from "./components/Machine";
 import { playDoorClose, playDoorOpen, playSit, playStep, playTablet, playTap, setMuted, wakeAudio } from "./components/sounds";
+import { Settings } from "./components/Settings";
 import { Controls } from "./components/Controls";
 import { Close3D } from "./components/Art3D";
 import { LangToggle, useLang } from "./components/LanguageProvider";
@@ -155,6 +156,8 @@ function Hero({ covered, onOpenHandbook, onOpenMachine }: { covered: boolean; on
         {profile.name} — {t.role}
       </h1>
 
+      <Settings sound={sound} onSound={toggleSound} onSpawn={spawn} disabled={dark} />
+
       {inside && <Close3D label={t.ui.xpLeave} onClick={leave} className="xp-close" />}
 
       <div className="mt-auto w-full md:ml-auto md:mr-4 md:w-[min(48rem,56vw)]">
@@ -180,19 +183,11 @@ function Hero({ covered, onOpenHandbook, onOpenMachine }: { covered: boolean; on
             onBack={leave}
             pulse={!walked}
           />
-          {!talk && (
+          {!talk && !inside && !sitting && streetProp && (
             <div className="xp-float">
-              <button type="button" className="xp-chip xp-sound" aria-pressed={sound} aria-label={t.ui.xpSound} title={t.ui.xpSound} onClick={() => toggleSound(!sound)}>
-                {sound ? "🔊" : "🔇"}
+              <button type="button" className="xp-chip xp-prop" disabled={dark} onClick={actOnProp}>
+                <kbd>F</kbd> {streetProp === "machine" ? t.ui.xpMachine : t.ui.xpSit}
               </button>
-              <button type="button" className="xp-chip" disabled={dark} onClick={spawn}>
-                ↺ {t.ui.xpSpawn}
-              </button>
-              {!inside && !sitting && streetProp && (
-                <button type="button" className="xp-chip xp-prop" disabled={dark} onClick={actOnProp}>
-                  <kbd>F</kbd> {streetProp === "machine" ? t.ui.xpMachine : t.ui.xpSit}
-                </button>
-              )}
             </div>
           )}
         </div>
